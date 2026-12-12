@@ -2,11 +2,7 @@
 
 Power Flow Flex is a compact Home Assistant dashboard card for live power readings. It shows each solar array and battery separately instead of combining them into totals, so you can see what each device is doing at a glance.
 
-- See solar output, battery charge and discharge power, and each battery's state of charge alongside household demand and grid import or export.
-- Add your own devices, such as an EV charger or heat pump, whether they consume power, feed it back, or do both.
-- Show only what you configure. Unavailable sensors display `N/A`; a measured zero still shows `0 W`.
-
-Inspired by [Power Flow Card Plus](https://github.com/flixlix/power-flow-card-plus) by flixlix.
+Inspired by the super [Power Flow Card Plus](https://github.com/flixlix/power-flow-card-plus) by flixlix.
 
 ## Install
 
