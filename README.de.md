@@ -2,11 +2,13 @@
 
 Eigenständiges Projekt für eine kompakte Stromflusskarte für Home Assistant. Die gewählte Richtung ist **A2**: abgerundete Rechtecke, separate Werte je Gerät und Leitungen, die mittig am Haus ansetzen.
 
-## Aktueller Stand
+## Installation
 
-`prototype/layout-studie.html` ist die lokale, eigenständige Layoutstudie mit A2 und den Vergleichsvarianten. Sie öffnet sich ohne Server im Browser und nutzt ausschließlich Beispieldaten. Die Demo unterscheidet nicht konfigurierte Geräte, konfigurierte Geräte mit `n.V.` und Messwerte von `0 W`. Bei einer vorhandenen Batterie ohne konfigurierten Ladestand-Sensor bleibt nur der Ladestand ausgeblendet. Das Repository enthält noch keine installierbare Home-Assistant-Karte.
+Im Marketplace unter **Per Link hinzufügen** (oder in HACS unter **Benutzerdefinierte Repositorys**) `https://github.com/Kartax/ha-power-flow-flex` als **Dashboard** hinzufügen, installieren und den Browser neu laden. Die [englische Anleitung](README.md#install) enthält die YAML-Konfiguration für eine manuelle Dashboard-Karte.
 
-## Anforderungen für die Umsetzung
+`prototype/layout-studie.html` bleibt als lokale Vorschau mit Beispieldaten erhalten.
+
+## Verhalten der Karte
 
 - PV und Speicher sind optional. Nicht konfigurierte Geräte, Leitungen und leere Zeilen entfallen. Eine einzelne PV-Anlage wird mittig über dem Haus platziert.
 - Ein konfigurierter, aber nicht verfügbarer Sensor bleibt als solcher sichtbar. Ein echter Messwert von `0 W` ist davon zu unterscheiden.
