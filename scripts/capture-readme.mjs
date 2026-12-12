@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import { mkdir, readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
@@ -18,10 +19,14 @@ const values = {
 };
 const states = Object.fromEntries(Object.entries(values).map(([id, [state, unit]]) => [`sensor.${id}`, { state: String(state), attributes: { unit_of_measurement: unit } }]));
 const icons = { 'mdi:home': mdiHome, 'mdi:transmission-tower': mdiTransmissionTower, 'mdi:solar-power': mdiSolarPower, 'mdi:battery': mdiBattery, 'mdi:car-electric': mdiCarElectric, 'mdi:heat-pump': mdiHeatPump, 'mdi:pool': mdiPool };
+const fps = 20;
+const framesPerLoop = 4 * fps;
+try { execFileSync('ffmpeg', ['-version'], { stdio: 'ignore' }); }
+catch (error) { throw new Error('Install FFmpeg to regenerate the README animations.', { cause: error }); }
 await mkdir(dir, { recursive: true });
 const browser = await chromium.launch();
 try {
-  const page = await browser.newPage({ viewport: { width: 580, height: 600 }, deviceScaleFactor: 2, colorScheme: 'light', reducedMotion: 'reduce' });
+  const page = await browser.newPage({ viewport: { width: 580, height: 600 }, deviceScaleFactor: 2, colorScheme: 'light', reducedMotion: 'no-preference' });
   const errors = [], remote = [];
   page.on('pageerror', error => errors.push(error.message));
   page.on('request', request => { if (/^https?:/.test(request.url())) remote.push(request.url()); });
@@ -69,9 +74,26 @@ try {
     assert.deepEqual(labels, name === 'Minimal' ? ['Home', 'East PV'] : ['Home', 'Grid import', 'East PV', 'West PV', 'Battery 1', 'Battery 2', 'EV charger', 'Heat pump', 'Pool']);
     assert.doesNotMatch(await card.innerText(), /N\/A/);
     assert.equal(await card.locator('path[data-flow]').count(), name === 'Minimal' ? 1 : 4);
-    const image = `ha-light-${name.toLowerCase()}.png`;
+    const image = `ha-light-${name.toLowerCase()}.gif`;
     assert.ok(readme.includes(`docs/images/${image}`));
-    await page.locator('#capture').screenshot({ path: fileURLToPath(new URL(image, dir)) });
+    const capture = page.locator('#capture');
+    const clock = await card.locator('svg.wires').evaluate(svg => {
+      svg.pauseAnimations();
+      // Start after every dot has begun, independently of the browser's capture speed.
+      return Math.max(...[...svg.querySelectorAll('animateMotion')].map(motion => motion.getStartTime())) + 0.1;
+    });
+    assert.ok(Number.isFinite(clock), 'The configured example must have an active flow');
+    const frames = [];
+    for (let frame = 0; frame < framesPerLoop; frame++) {
+      await card.locator('svg.wires').evaluate((svg, time) => svg.setCurrentTime(time), clock + frame / fps);
+      frames.push(await capture.screenshot());
+    }
+    assert.ok(frames.some(frame => !frame.equals(frames[0])), 'The rendered animation must change across frames');
+    execFileSync('ffmpeg', [
+      '-hide_banner', '-loglevel', 'error', '-y', '-f', 'image2pipe', '-framerate', String(fps), '-c:v', 'png', '-i', 'pipe:0',
+      '-filter_complex', '[0:v]split[a][b];[a]palettegen=stats_mode=diff[p];[b][p]paletteuse=dither=none:diff_mode=rectangle',
+      '-loop', '0', fileURLToPath(new URL(image, dir)),
+    ], { input: Buffer.concat(frames) });
     console.log(`Captured ${image} from README YAML`);
   }
   assert.deepEqual(errors, []);

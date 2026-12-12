@@ -11,6 +11,8 @@ Inspired by the super [Power Flow Card Plus](https://github.com/flixlix/power-fl
 
 ## Configuration examples
 
+Both animations use sample data in Home Assistant Light.
+
 ### Minimal
 
 Show household demand and one solar array. No grid, batteries, or additional devices are required.
@@ -23,7 +25,7 @@ solar:
     power: sensor.east_pv_power
 ```
 
-<img src="docs/images/ha-light-minimal.png" width="399" alt="Light theme: a single solar array centered above household demand">
+<img src="docs/images/ha-light-minimal.gif" width="399" alt="Light theme: a single solar array feeding the home">
 
 ### Full
 
@@ -57,7 +59,7 @@ devices:
     icon: mdi:pool
 ```
 
-<img src="docs/images/ha-light-full.png" width="399" alt="Light theme: two solar arrays, grid import, two batteries and three additional devices around the home">
+<img src="docs/images/ha-light-full.gif" width="399" alt="Light theme: animated flows for two solar arrays, grid import, two batteries, and additional devices">
 
 ## YAML configuration reference
 
