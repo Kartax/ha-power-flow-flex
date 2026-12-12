@@ -9,7 +9,7 @@ const repo = new URL('../', import.meta.url);
 const dir = new URL('docs/images/', repo);
 const read = path => readFile(new URL(path, repo), 'utf8');
 const [readme, cardModule] = await Promise.all([read('README.md'), read('ha-power-flow-flex.js')]);
-const examples = [...readme.matchAll(/^### (Minimal|Full) configuration\r?\n[\s\S]*?^```yaml\r?\n([\s\S]*?)^```/gm)];
+const examples = [...readme.matchAll(/^### (Minimal|Full)(?: configuration)?\r?\n[\s\S]*?^```yaml\r?\n([\s\S]*?)^```/gm)];
 assert.deepEqual(examples.map(([, name]) => name), ['Minimal', 'Full']);
 const values = {
   home_power: [3200, 'W'], grid_power: [420, 'W'], east_pv_power: [1.7, 'kW'], west_pv_power: [930, 'W'],
