@@ -4,7 +4,8 @@
   "private": true,
   "description": "Compact power flow card for Home Assistant",
   "scripts": {
-    "test": "node prototype/check-installable.mjs && node prototype/check-layout-studie.mjs"
+    "test": "node test/check-installable.mjs",
+    "docs:screenshots": "node scripts/capture-readme.mjs"
   },
   "devDependencies": {
     "@mdi/js": "7.4.47",
