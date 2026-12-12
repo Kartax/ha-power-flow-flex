@@ -1,25 +1,40 @@
 # Power Flow Flex
 
-Eigenständiges Projekt für eine kompakte Stromflusskarte für Home Assistant. Die gewählte Richtung ist **A2**: abgerundete Rechtecke, separate Werte je Gerät und Leitungen, die mittig am Haus ansetzen.
+[Deutsch](README.de.md)
 
-## Aktueller Stand
+Power Flow Flex is a compact power-flow card prototype for Home Assistant. It started with a simple problem: adding the readings from two solar installations or two batteries into a single dashboard value saves space, but hides what each device is doing.
 
-`prototype/layout-studie.html` ist die lokale, eigenständige Layoutstudie mit A2 und den Vergleichsvarianten. Sie öffnet sich ohne Server im Browser und nutzt ausschließlich Beispieldaten. Die Demo unterscheidet nicht konfigurierte Geräte, konfigurierte Geräte mit `n.V.` und Messwerte von `0 W`. Bei einer vorhandenen Batterie ohne konfigurierten Ladestand-Sensor bleibt nur der Ladestand ausgeblendet. Das Repository enthält noch keine installierbare Home-Assistant-Karte.
+The card shows individual solar output, battery charge or discharge power, and battery state of charge alongside household demand and grid import or export. Unconfigured devices and their connections are omitted; a configured sensor that is unavailable shows `N/A`, while a measured zero stays `0 W`. The planned configuration will also let you add devices such as an EV charger or heat pump, whether they draw power, feed it back, or do both.
 
-## Anforderungen für die Umsetzung
+## Preview
 
-- PV und Speicher sind optional. Nicht konfigurierte Geräte, Leitungen und leere Zeilen entfallen. Eine einzelne PV-Anlage wird mittig über dem Haus platziert.
-- Ein konfigurierter, aber nicht verfügbarer Sensor bleibt als solcher sichtbar. Ein echter Messwert von `0 W` ist davon zu unterscheiden.
-- Je PV-Anlage wird die eigene Leistung angezeigt; je Speicher die eigene Leistung, Richtung und der eigene Ladestand, wenn konfiguriert.
-- Zusätzliche Geräte sind frei benennbar und können Verbraucher, Einspeiser oder bidirektional sein. Auto, Wärmepumpe und Pool sind Beispiele, keine fest eingebauten Kategorien.
-- Die Anschlüsse bleiben bei verschiedenen Kartenbreiten mittig; das Zielmaß ist maximal etwa 367 × 374 px.
+<table>
+  <tr>
+    <th>Home Assistant Light</th>
+    <th>Home Assistant Dark</th>
+    <th>Home Assistant Nord</th>
+  </tr>
+  <tr>
+    <td><img src="docs/images/ha-light.png" width="267" alt="Light preview with two PV arrays, two discharging batteries and grid import"></td>
+    <td><img src="docs/images/ha-dark.png" width="267" alt="Dark preview showing one battery charging, the other discharging and grid export"></td>
+    <td><img src="docs/images/ha-nord.png" width="267" alt="Nord preview with one centered solar array at zero watts, no batteries and no pool"></td>
+  </tr>
+  <tr>
+    <td>Two PV arrays and two batteries.</td>
+    <td>One battery charges while the other discharges.</td>
+    <td>One PV array; no batteries configured.</td>
+  </tr>
+</table>
 
-## Lokaler Browsertest
+Battery arrows indicate discharge (↑) and charge (↓). These screenshots show the local prototype with sample data, styled after the [Home Assistant default palettes](https://github.com/home-assistant/frontend/blob/dev/src/resources/theme/color/color.globals.ts) and the [community Nord theme](https://github.com/home-assistant-community-themes/nord). They are not captures from a running Home Assistant dashboard.
+
+## Project status
+
+This is a prototype, not yet an installable card. Open [`prototype/layout-studie.html`](prototype/layout-studie.html) directly in a browser to try the demo. To run the browser checks and regenerate the English screenshots:
 
 ```sh
 npm ci
 npx playwright install chromium
 npm test
+node prototype/capture-readme.mjs
 ```
-
-Der Test prüft die Layouts, die mittigen Hausanschlüsse und sechs Beispielsituationen bei verschiedenen Breiten. Er schreibt Screenshots nach `artifacts/` und greift nicht auf Home Assistant zu.
