@@ -8,33 +8,33 @@ Power Flow Flex is a compact Home Assistant dashboard card for live power readin
 
 Inspired by [Power Flow Card Plus](https://github.com/flixlix/power-flow-card-plus) by flixlix.
 
-## Preview
-
-<table>
-  <tr>
-    <th>Home Assistant Light</th>
-    <th>Home Assistant Dark</th>
-    <th>Home Assistant Nord</th>
-  </tr>
-  <tr>
-    <td><img src="docs/images/ha-light.png" width="267" alt="Light preview with two PV arrays, two discharging batteries and grid import"></td>
-    <td><img src="docs/images/ha-dark.png" width="267" alt="Dark preview showing one battery charging, the other discharging and grid export"></td>
-    <td><img src="docs/images/ha-nord.png" width="267" alt="Nord preview with one centered solar array at zero watts, no batteries and no pool"></td>
-  </tr>
-  <tr>
-    <td>Two PV arrays and two batteries.</td>
-    <td>One battery charges while the other discharges.</td>
-    <td>One PV array; no batteries configured.</td>
-  </tr>
-</table>
-
-Illustrative screenshots with sample data, using palettes based on Home Assistant Light, Dark and the [community Nord theme](https://github.com/home-assistant-community-themes/nord).
-
 ## Install
 
 1. In Home Assistant, open **Settings → Marketplace → Add from link**. Paste `https://github.com/Kartax/ha-power-flow-flex` and select **Dashboard** if asked for a type. Connect GitHub if prompted. On installations that use HACS, use **HACS → Custom repositories** with the same repository and category.
 2. Open **Power Flow Flex**, install it, then reload the browser. If you manage dashboard resources in YAML, follow the module URL shown by the installer instead of adding it twice.
-3. Edit your dashboard, add a **Manual** card, and paste the YAML below. Replace the example entity IDs with your own.
+3. Edit your dashboard, add a **Manual** card, and paste one of the examples below. Replace the example entity IDs with your own.
+
+## Configuration examples
+
+Both screenshots show the card with sample data in Home Assistant Light.
+
+### Minimal configuration
+
+Show household demand and one solar array. No grid, batteries, or additional devices are required.
+
+```yaml
+type: custom:ha-power-flow-flex
+home: sensor.home_power
+solar:
+  - name: East PV
+    power: sensor.east_pv_power
+```
+
+<img src="docs/images/ha-light-minimal.png" width="399" alt="Light theme: a single solar array centered above household demand">
+
+### Full configuration
+
+Show household demand, grid exchange, two solar arrays, two batteries, and additional devices.
 
 ```yaml
 type: custom:ha-power-flow-flex
@@ -49,11 +49,22 @@ batteries:
   - name: Battery 1
     power: sensor.battery_power
     soc: sensor.battery_soc
+  - name: Battery 2
+    power: sensor.second_battery_power
+    soc: sensor.second_battery_soc
 devices:
   - name: EV charger
     power: sensor.ev_power
     icon: mdi:car-electric
+  - name: Heat pump
+    power: sensor.heat_pump_power
+    icon: mdi:heat-pump
+  - name: Pool
+    power: sensor.pool_power
+    icon: mdi:pool
 ```
+
+<img src="docs/images/ha-light-full.png" width="399" alt="Light theme: two solar arrays, grid import, two batteries and three additional devices around the home">
 
 Remove any unused fields or lists. Use sensors that report **power** (W or kW), not energy (kWh). The expected signs are **positive for grid import, battery discharging, and device consumption**; negative means the opposite. Use `invert_grid: true` for a grid sensor with reversed signs, or `invert: true` on an individual list entry. The up arrow marks export or discharging, and the down arrow marks consumption or charging. `home` is your measured household demand; the card does not infer a total from the connected devices.
 

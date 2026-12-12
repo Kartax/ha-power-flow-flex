@@ -1,59 +1,78 @@
 import assert from 'node:assert/strict';
-import { mkdir } from 'node:fs/promises';
+import { mkdir, readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
+import { parse } from 'yaml';
+import { mdiHome, mdiTransmissionTower, mdiSolarPower, mdiBattery, mdiCarElectric, mdiHeatPump, mdiPool } from '@mdi/js';
 
-// Surface palettes sampled from the Home Assistant frontend and the community Nord theme.
-// https://github.com/home-assistant/frontend/blob/dev/src/resources/theme/color/color.globals.ts
-// https://github.com/home-assistant-community-themes/nord/blob/master/themes/nord.yaml
-const themes = [
-  { name: 'ha-light', state: 'day', page: '#fafafa', card: '#ffffff', ink: '#212121', muted: '#575757', solar: '#a66300', bat: '#26733c', grid: '#176c9d', car: '#296d9e', pool: '#007788', heat: '#784699' },
-  { name: 'ha-dark', state: 'mixed', page: '#111111', card: '#1c1c1c', ink: '#e1e1e1', muted: '#aaa', solar: '#ffa64b', bat: '#70c89a', grid: '#76b4e2', car: '#75a9ff', pool: '#63c9d5', heat: '#c19ae7' },
-  { name: 'ha-nord', state: 'unconfigured', page: '#2e3440', card: '#4c566a', ink: '#eceff4', muted: '#d8dee9', solar: '#ebcb8b', bat: '#a3be8c', grid: '#bf616a', car: '#81a1c1', pool: '#88c0d0', heat: '#b48ead' },
-];
-const labels = {
-  'PV Kostal': 'East PV', 'PV Victron': 'West PV', 'Speicher I': 'Battery 1',
-  'Speicher II': 'Battery 2', Haus: 'Home', Netzbezug: 'Grid Import',
-  Einspeisung: 'Grid Export', 'Kein Fluss': 'No Grid Flow', Auto: 'EV',
-  Wärmepumpe: 'Heat Pump', Aus: 'Off', 'n.V.': 'N/A',
+const repo = new URL('../', import.meta.url);
+const dir = new URL('docs/images/', repo);
+const read = path => readFile(new URL(path, repo), 'utf8');
+const [readme, cardModule] = await Promise.all([read('README.md'), read('ha-power-flow-flex.js')]);
+const examples = [...readme.matchAll(/^### (Minimal|Full) configuration\r?\n[\s\S]*?^```yaml\r?\n([\s\S]*?)^```/gm)];
+assert.deepEqual(examples.map(([, name]) => name), ['Minimal', 'Full']);
+const values = {
+  home_power: [3200, 'W'], grid_power: [420, 'W'], east_pv_power: [1.7, 'kW'], west_pv_power: [930, 'W'],
+  battery_power: [-550, 'W'], battery_soc: [75, '%'], second_battery_power: [700, 'W'], second_battery_soc: [42, '%'],
+  ev_power: [1100, 'W'], heat_pump_power: [980, 'W'], pool_power: [0, 'W'],
 };
-const dir = new URL('../docs/images/', import.meta.url);
+const states = Object.fromEntries(Object.entries(values).map(([id, [state, unit]]) => [`sensor.${id}`, { state: String(state), attributes: { unit_of_measurement: unit } }]));
+const icons = { 'mdi:home': mdiHome, 'mdi:transmission-tower': mdiTransmissionTower, 'mdi:solar-power': mdiSolarPower, 'mdi:battery': mdiBattery, 'mdi:car-electric': mdiCarElectric, 'mdi:heat-pump': mdiHeatPump, 'mdi:pool': mdiPool };
 await mkdir(dir, { recursive: true });
 const browser = await chromium.launch();
 try {
-  const page = await browser.newPage({ viewport: { width: 900, height: 800 }, deviceScaleFactor: 2 });
+  const page = await browser.newPage({ viewport: { width: 580, height: 600 }, deviceScaleFactor: 2, colorScheme: 'light' });
   const errors = [], remote = [];
-  page.on('pageerror', (error) => errors.push(error.message));
-  page.on('request', (request) => { if (/^https?:/.test(request.url())) remote.push(request.url()); });
-  for (const { name, state, ...colors } of themes) {
-    await page.goto(new URL('./layout-studie.html', import.meta.url).href);
-    await page.locator(`[data-state="${state}"]`).click();
-    const card = page.locator('.tiles');
-    await card.evaluate((el, { labels, colors }) => {
-      // Translate visible text only; the rendered card and its wiring stay intact.
-      document.documentElement.lang = 'en';
-      for (const [key, value] of Object.entries(colors)) el.style.setProperty(`--${key}`, value);
-      el.style.color = 'var(--ink)';
-      for (const node of el.querySelectorAll('.label, .sub, .val')) {
-        const text = node.textContent.trim();
-        node.textContent = labels[text] ?? text.replace(/(\d),(\d)/g, '$1.$2');
+  page.on('pageerror', error => errors.push(error.message));
+  page.on('request', request => { if (/^https?:/.test(request.url())) remote.push(request.url()); });
+  await page.setContent(`<!doctype html><html lang="en"><style>
+    body { margin: 0; font: 14px Arial, sans-serif; }
+    #capture { box-sizing: content-box; width: 367px; padding: 16px; background: #fafafa;
+      --primary-text-color: #212121; --secondary-text-color: #727272;
+      --primary-color: #03a9f4; --ha-card-background: #fff; }
+    ha-power-flow-flex { display: block; }
+  </style><div id="capture"></div></html>`);
+  await page.evaluate(iconPaths => {
+    // Minimal frontend elements for local rendering of the actual card module.
+    customElements.define('ha-card', class extends HTMLElement {
+      connectedCallback() {
+        Object.assign(this.style, { border: '1px solid #e0e0e0', borderRadius: '12px', boxSizing: 'border-box' });
       }
-      // Add themed padding around the card without changing its measured width.
-      el.style.width = '367px';
-      el.style.boxShadow = `0 0 0 1px color-mix(in srgb, ${colors.ink} 16%, transparent)`;
-      el.parentElement.id = 'readme-capture';
-      el.parentElement.style.cssText = `width:399px;padding:16px;background:${colors.page}`;
-      el.parentElement.querySelectorAll('h2,.caption').forEach((node) => { node.hidden = true; });
-    }, { labels, colors });
-    const text = await card.innerText();
-    assert.match(text, /East PV[\s\S]*Home/);
-    assert.match(text, state === 'mixed' ? /Grid Export/ : /Grid Import/);
-    assert.doesNotMatch(text, /Speicher|Wärmepumpe|Netzbezug|,\d/);
-    if (state === 'unconfigured') assert.doesNotMatch(text, /Battery|West PV|Pool/);
-    else assert.match(text, /West PV[\s\S]*Battery 1[\s\S]*Battery 2/);
-    assert.ok(await card.locator('.label,.val,.sub').evaluateAll(nodes => nodes.every(node => node.scrollWidth <= node.clientWidth + 1)));
-    await page.locator('#readme-capture').screenshot({ path: fileURLToPath(new URL(`${name}.png`, dir)), animations: 'disabled' });
-    console.log(`Captured ${name}.png (${state})`);
+    });
+    customElements.define('ha-icon', class extends HTMLElement {
+      connectedCallback() {
+        const ns = 'http://www.w3.org/2000/svg';
+        const svg = document.createElementNS(ns, 'svg');
+        svg.setAttribute('viewBox', '0 0 24 24');
+        svg.style.cssText = 'display:block;width:100%;height:100%;fill:currentColor';
+        const path = document.createElementNS(ns, 'path');
+        const data = iconPaths[this.getAttribute('icon')];
+        if (!data) throw new Error(`Missing example icon: ${this.getAttribute('icon')}`);
+        path.setAttribute('d', data);
+        svg.append(path);
+        this.replaceChildren(svg);
+      }
+    });
+  }, icons);
+  await page.addScriptTag({ type: 'module', content: cardModule });
+  for (const [, name, yaml] of examples) {
+    const config = parse(yaml);
+    assert.equal(config.type, 'custom:ha-power-flow-flex');
+    await page.evaluate(({ config, states }) => {
+      const card = document.createElement('ha-power-flow-flex');
+      card.setConfig(config);
+      card.hass = { language: 'en', states };
+      document.querySelector('#capture').replaceChildren(card);
+    }, { config, states });
+    const card = page.locator('ha-power-flow-flex');
+    const labels = await card.locator('.node .label').allTextContents();
+    assert.deepEqual(labels, name === 'Minimal' ? ['Home', 'East PV'] : ['Home', 'Grid import', 'East PV', 'West PV', 'Battery 1', 'Battery 2', 'EV charger', 'Heat pump', 'Pool']);
+    assert.doesNotMatch(await card.innerText(), /N\/A/);
+    assert.equal(await card.locator('path[data-flow]').count(), name === 'Minimal' ? 1 : 4);
+    const image = `ha-light-${name.toLowerCase()}.png`;
+    assert.ok(readme.includes(`docs/images/${image}`));
+    await page.locator('#capture').screenshot({ path: fileURLToPath(new URL(image, dir)) });
+    console.log(`Captured ${image} from README YAML`);
   }
   assert.deepEqual(errors, []);
   assert.deepEqual(remote, []);

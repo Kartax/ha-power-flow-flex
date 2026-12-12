@@ -7,6 +7,8 @@
     "test": "node prototype/check-installable.mjs && node prototype/check-layout-studie.mjs"
   },
   "devDependencies": {
-    "playwright": "1.66.0"
+    "@mdi/js": "7.4.47",
+    "playwright": "1.66.0",
+    "yaml": "2.9.1"
   }
 }
