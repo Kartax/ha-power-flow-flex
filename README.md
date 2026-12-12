@@ -4,7 +4,7 @@ Eigenständiges Projekt für eine kompakte Stromflusskarte für Home Assistant. 
 
 ## Aktueller Stand
 
-`prototype/layout-studie.html` ist die lokale, eigenständige Layoutstudie mit A2 und den Vergleichsvarianten. Sie öffnet sich ohne Server im Browser und nutzt ausschließlich Beispieldaten. Das Repository enthält noch keine installierbare Home-Assistant-Karte.
+`prototype/layout-studie.html` ist die lokale, eigenständige Layoutstudie mit A2 und den Vergleichsvarianten. Sie öffnet sich ohne Server im Browser und nutzt ausschließlich Beispieldaten. Die Demo unterscheidet nicht konfigurierte Geräte, konfigurierte Geräte mit `n.V.` und Messwerte von `0 W`. Bei einer vorhandenen Batterie ohne konfigurierten Ladestand-Sensor bleibt nur der Ladestand ausgeblendet. Das Repository enthält noch keine installierbare Home-Assistant-Karte.
 
 ## Anforderungen für die Umsetzung
 
@@ -22,4 +22,4 @@ npx playwright install chromium
 npm test
 ```
 
-Der Test prüft die Layouts, die mittigen Hausanschlüsse und vier Beispielsituationen bei verschiedenen Breiten. Er schreibt einen Screenshot nach `artifacts/` und greift nicht auf Home Assistant zu.
+Der Test prüft die Layouts, die mittigen Hausanschlüsse und sechs Beispielsituationen bei verschiedenen Breiten. Er schreibt Screenshots nach `artifacts/` und greift nicht auf Home Assistant zu.
