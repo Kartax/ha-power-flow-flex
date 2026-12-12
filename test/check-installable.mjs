@@ -90,6 +90,45 @@ try {
  await page.evaluate(()=>window.card.setConfig({...window.full,animate:false}));
  assert.equal(await card.locator('circle[data-entity]').count(),0);
  assert.equal(await card.locator('path[data-flow]').count(),4,'Disabling motion must keep connection lines');
+ for(const width of [480,367,320]){
+  for(const count of [3,4,5,9]){
+   const rows=await card.evaluate((el,{width,count})=>{
+    el.style.width=`${width}px`;
+    const config={...window.full}, states={...window.data.states};
+    for(const group of ['solar','batteries'])config[group]=Array.from({length:count},(_,i)=>{
+     const power=`sensor.${group}_${i}`,soc=`sensor.${group}_${i}_soc`;
+     states[power]={state:String(i%2&&group==='batteries'?-600:850),attributes:{unit_of_measurement:'W'}};
+     states[soc]={state:'52',attributes:{unit_of_measurement:'%'}};
+     return {name:`${group==='solar'?'Photovoltaik':'Speicher'} ${i+1}`,power,...(group==='batteries'?{soc}:{})};
+    });
+    el.setConfig(config);el.hass={...window.data,states};
+    const root=el.shadowRoot, layout=root.querySelector('.layout').getBoundingClientRect();
+    const obstacles=[...root.querySelectorAll('.node')].map(node=>node.getBoundingClientRect());
+    const midpoint=r=>(r.left+r.right)/2;
+    return ['solar','batteries'].map(group=>{
+     const bounds=[...root.querySelectorAll(`.${group} .node`)].map(node=>node.getBoundingClientRect());
+     const groups=Map.groupBy(bounds,r=>r.top);
+     const motions=[...root.querySelectorAll(`circle[data-flow="${group}"] animateMotion`)];
+     const intersects=motions.some(motion=>{
+      const path=document.createElementNS('http://www.w3.org/2000/svg','path');
+      path.setAttribute('d',motion.getAttribute('path'));
+      for(let d=0;d<path.getTotalLength();d+=1){
+       const p=path.getPointAtLength(d),x=p.x+layout.left,y=p.y+layout.top;
+       if(obstacles.some(b=>x>b.left+1&&x<b.right-1&&y>b.top+1&&y<b.bottom-1))return true;
+      }
+      return false;
+     });
+     return {widths:[...groups.values()].map(row=>row.length),centered:[...groups.values()].every(row=>Math.abs(midpoint({left:row[0].left,right:row.at(-1).right})-midpoint(layout))<1),overflow:[...root.querySelectorAll(`.${group} .node`)].some(n=>n.scrollWidth>n.clientWidth),intersects,motions:motions.length};
+    });
+   },{width,count});
+   const widths=Array.from({length:Math.ceil(count/4)},(_,i)=>Math.min(4,count-i*4));
+   for(const row of rows){
+    assert.deepEqual(row.widths,widths,`${count} devices at ${width}px`);
+    assert.ok(row.centered&&!row.overflow&&!row.intersects&&row.motions===count,JSON.stringify(row));
+   }
+   if(width===367&&count===4&&process.env.FLOW_LAYOUT_SCREENSHOT)await card.screenshot({path:process.env.FLOW_LAYOUT_SCREENSHOT});
+  }
+ }
  assert.deepEqual(errors,[]);
  console.log('Installable dashboard module: sensor states, live updates, layout, and house anchors verified.');
 } finally {await browser.close();}

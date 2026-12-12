@@ -81,6 +81,8 @@ devices:
 
 Each list entry can be an entity ID (`- sensor.east_pv_power`, shorthand for `- power: sensor.east_pv_power`) or an object with the fields below. Empty lists are allowed.
 
+Solar arrays and batteries are each displayed in rows of up to four. Additional entries wrap to a new row.
+
 | Parameter | Accepted value | Applies to | Required |
 | --- | --- | --- | --- |
 | `power` | Power entity ID, e.g. `sensor.battery_power` | All lists | Yes for `solar` and `devices`. A battery may omit it if `soc` is set. |

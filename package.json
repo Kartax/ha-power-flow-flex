@@ -1,6 +1,6 @@
 {
   "name": "ha-power-flow-flex",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "private": true,
   "description": "Compact power flow card for Home Assistant",
   "scripts": {
