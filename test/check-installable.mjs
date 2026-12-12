@@ -14,6 +14,8 @@ try {
  await page.evaluate(async()=>{
   await customElements.whenDefined('ha-power-flow-flex');
   const card=document.createElement('ha-power-flow-flex');
+  // Lovelace supplies its own public layout property to cards in a dashboard.
+  card.layout='sections';
   card.style.width='367px';document.body.append(card);window.card=card;
   window.full={home:'sensor.home',grid:'sensor.grid',solar:[{name:'East PV',power:'sensor.pv'},{name:'West PV',power:'sensor.west'}],batteries:[{name:'Battery 1',power:'sensor.bat',soc:'sensor.soc'},{name:'Battery 2',power:'sensor.bat2'}],devices:[{name:'EV <charger>',power:'sensor.ev',icon:'mdi:car-electric'},{name:'Heat pump',power:'sensor.heat'},{name:'Pool',power:'sensor.pool'}]};
   const sensor=(state,unit='W')=>({state:String(state),attributes:{unit_of_measurement:unit}});

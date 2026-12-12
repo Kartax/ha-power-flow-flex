@@ -70,14 +70,15 @@ const svgElement=(tag,attrs={})=>{
 const pathFrom=points=>points.map(([x,y],i)=>`${i?'L':'M'}${x} ${y}`).join('');
 const flowSpeed=watts=>Math.min(118,12+1.15*Math.sqrt(Math.abs(watts)));
 class PowerFlowFlex extends HTMLElement {
+  #layout;
   constructor(){
     super();this.attachShadow({mode:'open'});
     const style=element('style',null,css);
     this.frame=element('ha-card');this.shadowRoot.append(style,this.frame);
-    this.layout=element('div','layout');
+    this.#layout=element('div','layout');
     this.wire=svgElement('svg',{class:'wires','aria-hidden':'true'});
     this.lines=svgElement('g');this.particles=svgElement('g');this.dots=new Map();
-    this.wire.append(this.lines,this.particles);this.layout.append(this.wire);this.frame.append(this.layout);
+    this.wire.append(this.lines,this.particles);this.#layout.append(this.wire);this.frame.append(this.#layout);
     this.powerByNode=new WeakMap();
     this.observer=new ResizeObserver(()=>this.draw());
   }
@@ -128,13 +129,13 @@ class PowerFlowFlex extends HTMLElement {
     this.frame.querySelector('h2')?.remove();
     if(c.title)this.frame.prepend(element('h2',null,c.title));
     // Keep the SVG connected so updates to a sibling sensor do not restart its motion.
-    for(const node of [...this.layout.children].slice(1))node.remove();
-    this.layout.append(...nodes);this.observer.observe(this.layout);this.draw();
+    for(const node of [...this.#layout.children].slice(1))node.remove();
+    this.#layout.append(...nodes);this.observer.observe(this.#layout);this.draw();
   }
   draw(){
-    const homeNode=this.layout.querySelector('.home');
-    if(!homeNode||!this.layout.clientWidth)return;
-    const base=this.layout.getBoundingClientRect();
+    const homeNode=this.#layout.querySelector('.home');
+    if(!homeNode||!this.#layout.clientWidth)return;
+    const base=this.#layout.getBoundingClientRect();
     const rect=el=>{const b=el.getBoundingClientRect(),l=b.left-base.left,t=b.top-base.top;return {l,t,r:l+b.width,b:t+b.height,x:l+b.width/2,y:t+b.height/2};};
     const home=rect(homeNode);
     const paths=[],active=new Set();
@@ -157,7 +158,7 @@ class PowerFlowFlex extends HTMLElement {
       this.dots.set(key,{path,dur,dot});
     };
     for(const [group,below] of [['solar',false],['batteries',true]]){
-      const nodes=[...this.layout.querySelectorAll(`.${group} .node`)];if(!nodes.length)continue;
+      const nodes=[...this.#layout.querySelectorAll(`.${group} .node`)];if(!nodes.length)continue;
       const boxes=nodes.map(rect);
       const start=below?home.b:home.t;
       const bus=(start+(below?Math.min(...boxes.map(n=>n.t)):Math.max(...boxes.map(n=>n.b))))/2;
@@ -166,9 +167,9 @@ class PowerFlowFlex extends HTMLElement {
       add(group,pathFrom([origin,hub])+legs.map(pathFrom).join(''));
       nodes.forEach((node,i)=>branch(group,i,node,[origin,...legs[i]]));
     }
-    const grid=this.layout.querySelector('.grid');
+    const grid=this.#layout.querySelector('.grid');
     if(grid){const points=[[home.l,home.y],[rect(grid).r,home.y]];add('grid',pathFrom(points));branch('grid',0,grid,points);}
-    const devices=[...this.layout.querySelectorAll('.devices .node')];
+    const devices=[...this.#layout.querySelectorAll('.devices .node')];
     if(devices.length){
       const bus=(home.r+rect(devices[0]).l)/2,origin=[home.r,home.y],hub=[bus,home.y];
       const legs=devices.map(node=>{const n=rect(node);return [hub,[bus,n.y],[n.l,n.y]];});
