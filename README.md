@@ -1,10 +1,12 @@
 # Power Flow Flex
 
-[Deutsch](README.de.md)
+Power Flow Flex is a compact Home Assistant dashboard card for live power readings. It shows each solar array and battery separately instead of combining them into totals, so you can see what each device is doing at a glance.
 
-Power Flow Flex is a compact power-flow card for Home Assistant. It started with a simple problem: adding the readings from two solar installations or two batteries into a single dashboard value saves space, but hides what each device is doing.
+- See solar output, battery charge and discharge power, and each battery's state of charge alongside household demand and grid import or export.
+- Add your own devices, such as an EV charger or heat pump, whether they consume power, feed it back, or do both.
+- Show only what you configure. Unavailable sensors display `N/A`; a measured zero still shows `0 W`.
 
-The card shows individual solar output, battery charge or discharge power, and battery state of charge alongside household demand and grid import or export. Unconfigured devices and their connections are omitted; a configured sensor that is unavailable shows `N/A`, while a measured zero stays `0 W`. Add your own devices, such as an EV charger or heat pump, whether they draw power, feed it back, or do both.
+Inspired by [Power Flow Card Plus](https://github.com/flixlix/power-flow-card-plus) by flixlix.
 
 ## Preview
 
@@ -26,7 +28,7 @@ The card shows individual solar output, battery charge or discharge power, and b
   </tr>
 </table>
 
-Battery arrows indicate discharge (↑) and charge (↓). These screenshots show the local prototype with sample data, styled after the [Home Assistant default palettes](https://github.com/home-assistant/frontend/blob/dev/src/resources/theme/color/color.globals.ts) and the [community Nord theme](https://github.com/home-assistant-community-themes/nord). They are not captures from a running Home Assistant dashboard.
+Illustrative screenshots with sample data, using palettes based on Home Assistant Light, Dark and the [community Nord theme](https://github.com/home-assistant-community-themes/nord).
 
 ## Install
 
@@ -57,11 +59,10 @@ Remove any unused fields or lists. Use sensors that report **power** (W or kW), 
 
 ## Development
 
-The card is an early release, installable by repository link rather than through the default catalog. Open [`prototype/layout-studie.html`](prototype/layout-studie.html) directly in a browser to try the original layout study. To run the browser checks and regenerate the English screenshots:
+To run the browser tests:
 
 ```sh
 npm ci
 npx playwright install chromium
 npm test
-node prototype/capture-readme.mjs
 ```
