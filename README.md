@@ -7,14 +7,11 @@ Inspired by the super [Power Flow Card Plus](https://github.com/flixlix/power-fl
 ## Install
 
 1. In Home Assistant, open **Settings → Marketplace → Add from link**. Paste `https://github.com/Kartax/ha-power-flow-flex` and select **Dashboard** if asked for a type. Connect GitHub if prompted. On installations that use HACS, use **HACS → Custom repositories** with the same repository and category.
-2. Open **Power Flow Flex**, install it, then reload the browser. If you manage dashboard resources in YAML, follow the module URL shown by the installer instead of adding it twice.
-3. Edit your dashboard, add a **Manual** card, and paste one of the examples below. Replace the example entity IDs with your own.
+2. Edit your dashboard, add a **Manual** card, and paste one of the examples below. Replace the example entity IDs with your own.
 
 ## Configuration examples
 
-Both screenshots show the card with sample data in Home Assistant Light.
-
-### Minimal configuration
+### Minimal
 
 Show household demand and one solar array. No grid, batteries, or additional devices are required.
 
@@ -28,7 +25,7 @@ solar:
 
 <img src="docs/images/ha-light-minimal.png" width="399" alt="Light theme: a single solar array centered above household demand">
 
-### Full configuration
+### Full
 
 Show household demand, grid exchange, two solar arrays, two batteries, and additional devices.
 
@@ -64,12 +61,3 @@ devices:
 
 Remove any unused fields or lists. Use sensors that report **power** (W or kW), not energy (kWh). The expected signs are **positive for grid import, battery discharging, and device consumption**; negative means the opposite. Use `invert_grid: true` for a grid sensor with reversed signs, or `invert: true` on an individual list entry. The up arrow marks export or discharging, and the down arrow marks consumption or charging. `home` is your measured household demand; the card does not infer a total from the connected devices.
 
-## Development
-
-To run the browser tests:
-
-```sh
-npm ci
-npx playwright install chromium
-npm test
-```
