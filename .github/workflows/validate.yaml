@@ -10,6 +10,9 @@ jobs:
         with:
           category: plugin
           comment: false
+          # Custom-repository installation does not require catalog inclusion.
+          # Re-enable this check once the project owner chooses a license.
+          ignore: license
   browser:
     runs-on: ubuntu-latest
     steps:
