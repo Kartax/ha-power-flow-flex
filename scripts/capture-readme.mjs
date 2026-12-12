@@ -21,7 +21,7 @@ const icons = { 'mdi:home': mdiHome, 'mdi:transmission-tower': mdiTransmissionTo
 await mkdir(dir, { recursive: true });
 const browser = await chromium.launch();
 try {
-  const page = await browser.newPage({ viewport: { width: 580, height: 600 }, deviceScaleFactor: 2, colorScheme: 'light' });
+  const page = await browser.newPage({ viewport: { width: 580, height: 600 }, deviceScaleFactor: 2, colorScheme: 'light', reducedMotion: 'reduce' });
   const errors = [], remote = [];
   page.on('pageerror', error => errors.push(error.message));
   page.on('request', request => { if (/^https?:/.test(request.url())) remote.push(request.url()); });

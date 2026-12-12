@@ -29,6 +29,41 @@ try {
  assert.match(await node('EV <charger>').innerText(),/↑ 100 W/);
  assert.match(await node('Pool').innerText(),/0 W/);
  assert.match(await node('Grid export').innerText(),/420 W/);
+ const flows=()=>card.evaluate(el=>{
+   const root=el.shadowRoot, layout=root.querySelector('.layout').getBoundingClientRect();
+   const center=n=>{const r=n.getBoundingClientRect();return {x:(r.left+r.right)/2-layout.left,y:(r.top+r.bottom)/2-layout.top};};
+   const home=center(root.querySelector('.home'));
+   return Object.fromEntries([...root.querySelectorAll('circle[data-entity]')].map(dot=>{
+     const motion=dot.querySelector('animateMotion');
+     const path=document.createElementNS('http://www.w3.org/2000/svg','path');
+     path.setAttribute('d',motion.getAttribute('path'));
+     const length=path.getTotalLength(), distance=p=>Math.hypot(p.x-home.x,p.y-home.y);
+     return [dot.getAttribute('data-entity'),{towardsHome:distance(path.getPointAtLength(0))>distance(path.getPointAtLength(length)),speed:length/parseFloat(motion.getAttribute('dur'))}];
+   }));
+ });
+ const initial=await flows();
+ assert.deepEqual(Object.keys(initial).sort(),['sensor.bat','sensor.bat2','sensor.ev','sensor.grid','sensor.heat','sensor.pv'],'Only available nonzero powers should animate');
+ for(const [id,towards] of Object.entries({'sensor.pv':true,'sensor.bat':false,'sensor.bat2':true,'sensor.grid':false,'sensor.ev':true,'sensor.heat':false}))assert.equal(initial[id].towardsHome,towards,id);
+ assert.ok(initial['sensor.pv'].speed>initial['sensor.bat'].speed&&initial['sensor.bat'].speed>initial['sensor.bat2'].speed);
+ const movement=await card.evaluate(el=>{
+   const svg=el.shadowRoot.querySelector('svg.wires'), dot=svg.querySelector('circle[data-entity="sensor.pv"]');
+   svg.pauseAnimations();svg.setCurrentTime(0.1);const first=dot.getCTM();
+   svg.setCurrentTime(0.3);const next=dot.getCTM();svg.unpauseAnimations();
+   return Math.hypot(first.e-next.e,first.f-next.f);
+ });
+ assert.ok(movement>1,'The SVG dot must actually move');
+ await page.emulateMedia({reducedMotion:'reduce'});
+ assert.equal(await card.locator('circle[data-entity="sensor.pv"]').isVisible(),false);
+ await page.emulateMedia({reducedMotion:'no-preference'});
+ await page.evaluate(()=>{
+   const ev={...window.data.states['sensor.ev'],state:'2400'};
+   window.originalPvDot=window.card.shadowRoot.querySelector('circle[data-entity="sensor.pv"]');
+   window.card.hass={...window.data,states:{...window.data.states,'sensor.ev':ev}};
+ });
+ const changed=await flows();
+ assert.equal(changed['sensor.ev'].towardsHome,false);
+ assert.ok(changed['sensor.ev'].speed>initial['sensor.ev'].speed);
+ assert.ok(await page.evaluate(()=>window.originalPvDot===window.card.shadowRoot.querySelector('circle[data-entity="sensor.pv"]')),'Unrelated sensor updates should not restart an unchanged flow');
  for(const width of [367,320]){
   await page.evaluate(w=>{window.card.style.width=`${w}px`;},width);
   await page.waitForFunction(()=>{
@@ -41,6 +76,7 @@ try {
  }
  await page.evaluate(()=>{window.card.hass={...window.data,states:{...window.data.states,'sensor.pv':{...window.data.states['sensor.pv'],state:'0'}}};});
  assert.match(await node('East PV').innerText(),/0 W/);
+ assert.equal(await card.locator('circle[data-entity="sensor.pv"]').count(),0);
  await page.evaluate(()=>{window.card.setConfig({home:'sensor.home',solar:[window.full.solar[0]]});window.card.hass={...window.data,language:'de'};});
  assert.equal(await card.locator('.node').count(),2);
  assert.match(await node('East PV').innerText(),/1,7 kW/);
@@ -49,6 +85,9 @@ try {
  assert.ok(centered);
  await page.evaluate(()=>{window.card.setConfig(window.full);});
  assert.match(await node('West PV').innerText(),/n\.V\./);
+ await page.evaluate(()=>window.card.setConfig({...window.full,animate:false}));
+ assert.equal(await card.locator('circle[data-entity]').count(),0);
+ assert.equal(await card.locator('path[data-flow]').count(),4,'Disabling motion must keep connection lines');
  assert.deepEqual(errors,[]);
  console.log('Installable dashboard module: sensor states, live updates, layout, and house anchors verified.');
 } finally {await browser.close();}

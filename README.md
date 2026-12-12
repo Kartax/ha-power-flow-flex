@@ -73,6 +73,7 @@ devices:
 | `solar` | List of PV entries | No | No PV nodes or connections. |
 | `batteries` | List of battery entries | No | No battery nodes or connections. |
 | `devices` | List of additional device entries | No | No additional device nodes or connections. |
+| `animate` | YAML boolean: `true` or `false` | No | Defaults to `true`. Set `false` for static connection lines. |
 
 ### List entries
 
@@ -91,4 +92,5 @@ Each list entry can be an entity ID (`- sensor.east_pv_power`, shorthand for `- 
 - Use Home Assistant entity IDs in `domain.object_id` format. Power readings must be numeric, with unit `mW`, `W`, `kW`, or `MW` (case-sensitive). A missing or empty unit is treated as `W`. Energy readings in `Wh` or `kWh` are not supported.
 - **Grid:** positive = import; negative = export. **Battery:** positive = discharging (↑); negative = charging (↓). **Additional devices:** positive = consumption (↓); negative = feed-in (↑). House demand and PV output are shown without a sign.
 - An unconfigured value is omitted; an entry without any configured readings has no node or connection. A configured reading that is unavailable, non-numeric, or uses an unsupported power unit is shown as `N/A` (`n.V.` in German). A valid zero is shown as `0 W` for power or `0 %` for state of charge.
+- Animated dots follow the direction of each active connection. Higher power moves the dots faster, up to a speed limit. Zero or unavailable power has no dot. Reduced-motion preferences hide the dots without hiding the lines.
 
