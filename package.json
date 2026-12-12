@@ -1,0 +1,12 @@
+{
+  "name": "ha-power-flow-flex",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Compact power flow card prototype for Home Assistant",
+  "scripts": {
+    "test": "node prototype/check-layout-studie.mjs"
+  },
+  "devDependencies": {
+    "playwright": "1.66.0"
+  }
+}
