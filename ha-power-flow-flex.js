@@ -32,6 +32,8 @@ function normalize(raw) {
   if(!raw||typeof raw!=='object'||Array.isArray(raw))throw new Error('Provide a Power Flow Flex configuration');
   const out={};
   for(const key of ['home','grid'])if(raw[key]!==undefined)out[key]=entityId(raw[key],key);
+  out.homeColorByPower=raw.home_color_by_power===true;
+  out.gridColorByPower=raw.grid_color_by_power===true;
   if(typeof raw.title==='string'&&raw.title.trim())out.title=raw.title.trim();
   if(raw.invert_grid===true)out.invertGrid=true;
   out.animate=raw.animate!==false;
@@ -47,6 +49,7 @@ function normalize(raw) {
       if(item.power!==undefined)normalized.power=entityId(item.power,`${group}.power`);
       if(group==='batteries'&&item.soc!==undefined)normalized.soc=entityId(item.soc,`${group}.soc`);
       if(item.invert===true)normalized.invert=true;
+      normalized.colorByPower=item.color_by_power===true;
       return normalized;
     }).filter(item=>item.power||item.soc);
   }
@@ -68,8 +71,30 @@ const svgElement=(tag,attrs={})=>{
   for(const [key,value] of Object.entries(attrs))el.setAttribute(key,value);
   return el;
 };
-const pathFrom=points=>points.map(([x,y],i)=>`${i?'L':'M'}${x} ${y}`).join('');
+const CORNER_RADIUS=14;
+function pathFrom(points){
+  const distinct=points.filter(([x,y],i)=>i===0||x!==points[i-1][0]||y!==points[i-1][1]);
+  const xy=point=>point.join(' ');
+  let d=`M${xy(distinct[0])}`;
+  for(let i=1;i<distinct.length-1;i++){
+    const [a,b,c]=distinct.slice(i-1,i+2);
+    const inX=a[0]-b[0],inY=a[1]-b[1],outX=c[0]-b[0],outY=c[1]-b[1];
+    if(inX*outY===inY*outX){d+=`L${xy(b)}`;continue;}
+    const incoming=Math.hypot(inX,inY),outgoing=Math.hypot(outX,outY);
+    // At most half either segment, so neighboring bends never overlap.
+    const r=Math.min(CORNER_RADIUS,incoming/2,outgoing/2);
+    d+=`L${b[0]+inX*r/incoming} ${b[1]+inY*r/incoming}Q${xy(b)} ${b[0]+outX*r/outgoing} ${b[1]+outY*r/outgoing}`;
+  }
+  return distinct.length>1?`${d}L${xy(distinct.at(-1))}`:d;
+}
 const flowSpeed=watts=>Math.min(118,12+1.15*Math.sqrt(Math.abs(watts)));
+function colorTile(node,enabled,watts){
+  if(!enabled||!Number.isFinite(watts))return node;
+  const level=Math.min(Math.abs(watts)/1000,1);
+  node.style.backgroundColor=`color-mix(in srgb,var(--tone) ${3+level*30}%,var(--surface))`;
+  if(level<1)node.style.borderColor=`color-mix(in srgb,var(--tone) ${23+level*77}%,var(--surface))`;
+  return node;
+}
 const MAX_CLUSTER_COLUMNS=4;
 class PowerFlowFlex extends HTMLElement {
   #layout;
@@ -111,11 +136,12 @@ class PowerFlowFlex extends HTMLElement {
       if(power!==undefined)el.append(element('span','power',power));
       return el;
     };
-    nodes.push(node(t.home,'home',label(reading(hass,c.home,true),'W'),undefined,'mdi:home'));
+    const homeWatts=reading(hass,c.home,true);
+    nodes.push(colorTile(node(t.home,'home',label(homeWatts,'W'),undefined,'mdi:home'),c.homeColorByPower,homeWatts));
     if(c.grid){
       const watts=reading(hass,c.grid,true,c.invertGrid);
       const grid=node(watts>0?t.import:watts<0?t.export:t.grid,'grid',label(watts,'W'),undefined,'mdi:transmission-tower');
-      this.powerByNode.set(grid,{watts,id:c.grid});nodes.push(grid);
+      this.powerByNode.set(grid,{watts,id:c.grid});nodes.push(colorTile(grid,c.gridColorByPower,watts));
     }
     for(const [group,word,icon] of [['solar','solar','mdi:solar-power'],['batteries','battery','mdi:battery'],['devices','device',null]]){
       if(!c[group].length)continue;
@@ -130,7 +156,7 @@ class PowerFlowFlex extends HTMLElement {
         const name=d.name??hass?.states?.[d.power??d.soc]?.attributes?.friendly_name??`${t[word]} ${i+1}`;
         const value=reading(hass,d.power,true,d.invert);
         const item=node(name,null,group==='solar'?label(value,'W'):signed(value,group),label(reading(hass,d.soc),'%'),d.icon??icon);
-        this.powerByNode.set(item,{watts:value,id:d.power});stack.append(item);
+        this.powerByNode.set(item,{watts:value,id:d.power});stack.append(colorTile(item,d.colorByPower,value));
       }
       nodes.push(stack);
     }
@@ -149,21 +175,23 @@ class PowerFlowFlex extends HTMLElement {
     const paths=[],active=new Set();
     const add=(name,d)=>paths.push(svgElement('path',{'data-flow':name,d}));
     const branch=(group,index,node,points)=>{
+      const drawn=pathFrom(points);
       const {id,watts}=this.powerByNode.get(node)??{};
-      if(!this.config.animate||!Number.isFinite(watts)||watts===0)return;
-      const length=points.slice(1).reduce((sum,[x,y],i)=>sum+Math.hypot(x-points[i][0],y-points[i][1]),0);
-      if(length<1)return;
+      if(!this.config.animate||!Number.isFinite(watts)||watts===0)return drawn;
       const towardHome=group==='solar'||(group==='devices'?watts<0:watts>0);
-      const path=pathFrom(towardHome?[...points].reverse():points);
-      const dur=`${length/flowSpeed(watts)}s`;
+      const path=towardHome?pathFrom([...points].reverse()):drawn;
       const key=`${group}:${index}:${id}`;
       const previous=this.dots.get(key);
+      if(previous?.path===path&&previous.watts===watts){active.add(key);return drawn;}
+      const length=svgElement('path',{d:drawn}).getTotalLength();
+      if(length<1)return drawn;
+      const dur=`${length/flowSpeed(watts)}s`;
       active.add(key);
-      if(previous?.path===path&&previous.dur===dur)return;
       const dot=svgElement('circle',{r:3,class:'flow-dot','data-flow':group,'data-entity':id});
       const motion=svgElement('animateMotion',{path,dur,calcMode:'paced',repeatCount:'indefinite',begin:'indefinite'});
       dot.append(motion);previous?.dot.remove();this.particles.append(dot);motion.beginElement();
-      this.dots.set(key,{path,dur,dot});
+      this.dots.set(key,{path,watts,dot});
+      return drawn;
     };
     for(const [group,below] of [['solar',false],['batteries',true]]){
       const nodes=[...this.#layout.querySelectorAll(`.${group} .node`)];if(!nodes.length)continue;
@@ -185,29 +213,24 @@ class PowerFlowFlex extends HTMLElement {
         previous=row[0].box[farEdge];return y;
       });
       const hub=[home.x,buses[0]];
-      let d=pathFrom([origin,hub]);
-      if(rows.length>1)d+=pathFrom([hub,[corridor,buses[0]],[corridor,buses.at(-1)]]);
+      let d='';
       for(const [rowIndex,row] of rows.entries()){
-        const bus=buses[rowIndex],entry=rowIndex===0?home.x:corridor;
-        const xs=[entry,...row.map(({box})=>box.x)];
-        d+=pathFrom([[Math.min(...xs),bus],[Math.max(...xs),bus]]);
+        const bus=buses[rowIndex];
         for(const {box,node,i} of row){
           const end=[[box.x,bus],[box.x,box[edge]]];
-          d+=pathFrom(end);
           const approach=rowIndex===0?[hub]:[hub,[corridor,buses[0]],[corridor,bus]];
-          branch(group,i,node,[origin,...approach,...end]);
+          d+=branch(group,i,node,[origin,...approach,...end]);
         }
       }
       add(group,d);
     }
     const grid=this.#layout.querySelector('.grid');
-    if(grid){const points=[[home.l,home.y],[rect(grid).r,home.y]];add('grid',pathFrom(points));branch('grid',0,grid,points);}
+    if(grid)add('grid',branch('grid',0,grid,[[home.l,home.y],[rect(grid).r,home.y]]));
     const devices=[...this.#layout.querySelectorAll('.devices .node')];
     if(devices.length){
       const bus=(home.r+rect(devices[0]).l)/2,origin=[home.r,home.y],hub=[bus,home.y];
       const legs=devices.map(node=>{const n=rect(node);return [hub,[bus,n.y],[n.l,n.y]];});
-      add('devices',pathFrom([origin,hub])+legs.map(pathFrom).join(''));
-      devices.forEach((node,i)=>branch('devices',i,node,[origin,...legs[i]]));
+      add('devices',devices.map((node,i)=>branch('devices',i,node,[origin,...legs[i]])).join(''));
     }
     this.lines.replaceChildren(...paths);
     for(const [key,{dot}] of this.dots)if(!active.has(key)){dot.remove();this.dots.delete(key);}

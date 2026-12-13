@@ -31,6 +31,31 @@ try {
  assert.match(await node('EV <charger>').innerText(),/↑ 100 W/);
  assert.match(await node('Pool').innerText(),/0 W/);
  assert.match(await node('Grid export').innerText(),/420 W/);
+ const colors=locator=>locator.evaluate(el=>{
+  const {backgroundColor,borderTopColor,color}=getComputedStyle(el);
+  return {backgroundColor,borderTopColor,color};
+ });
+ const plain={pv:await colors(node('East PV')),bat:await colors(node('Battery 1')),pool:await colors(node('Pool')),home:await colors(node('Home')),grid:await colors(node('Grid export'))};
+ await page.evaluate(()=>window.card.setConfig({...window.full,home_color_by_power:true,grid_color_by_power:true,
+   solar:window.full.solar.map(p=>({...p,color_by_power:true})),
+   batteries:[{...window.full.batteries[0],color_by_power:true},window.full.batteries[1],{name:'SoC only',soc:'sensor.soc',color_by_power:true}],
+   devices:window.full.devices.map(p=>({...p,color_by_power:p.name==='Pool'}))}));
+ const strong=await colors(node('East PV'));
+ assert.notEqual(strong.backgroundColor,plain.pv.backgroundColor,'Enabled tiles tint their background');
+ assert.equal(strong.borderTopColor,plain.pv.borderTopColor,'Full power uses the original border color');
+ assert.equal(strong.color,plain.pv.color,'Text contrast is unchanged');
+ for(const [name,key] of [['Battery 1','bat'],['Pool','pool'],['Home','home'],['Grid export','grid']])assert.notEqual((await colors(node(name))).backgroundColor,plain[key].backgroundColor,name);
+ assert.equal((await colors(node('SoC only'))).backgroundColor,plain.bat.backgroundColor);
+ assert.deepEqual(await colors(node('West PV')),plain.pv,'Unavailable power keeps the normal tile style');
+ for(const [state,unit] of [[-1,'kW'],[1000,'W']]){
+  await page.evaluate(([state,unit])=>window.card.hass={...window.data,states:{...window.data.states,'sensor.pv':{state:String(state),attributes:{unit_of_measurement:unit}}}},[state,unit]);
+  assert.deepEqual(await colors(node('East PV')),strong,'Sign and sensor unit do not change the intensity at equal wattage');
+ }
+ await page.evaluate(()=>window.card.hass={...window.data,states:{...window.data.states,'sensor.pv':{state:'10',attributes:{unit_of_measurement:'W'}}}});
+ assert.notEqual((await colors(node('East PV'))).backgroundColor,strong.backgroundColor);
+ assert.notEqual((await colors(node('East PV'))).borderTopColor,strong.borderTopColor);
+ await page.evaluate(()=>{window.card.setConfig(window.full);window.card.hass=window.data;});
+ assert.deepEqual(await colors(node('East PV')),plain.pv);
  const flows=()=>card.evaluate(el=>{
    const root=el.shadowRoot, layout=root.querySelector('.layout').getBoundingClientRect();
    const center=n=>{const r=n.getBoundingClientRect();return {x:(r.left+r.right)/2-layout.left,y:(r.top+r.bottom)/2-layout.top};};
@@ -54,6 +79,10 @@ try {
    return Math.hypot(first.e-next.e,first.f-next.f);
  });
  assert.ok(movement>1,'The SVG dot must actually move');
+ for(const group of ['solar','batteries','devices']){
+  assert.match(await card.locator(`path[data-flow="${group}"]`).getAttribute('d'),/Q/,'Curved routes are the default');
+  assert.ok(await card.locator(`circle[data-flow="${group}"] animateMotion[path*="Q"]`).count()>0,'Animation follows the curved route');
+ }
  await page.emulateMedia({reducedMotion:'reduce'});
  assert.equal(await card.locator('circle[data-entity="sensor.pv"]').isVisible(),false);
  await page.emulateMedia({reducedMotion:'no-preference'});
@@ -90,6 +119,7 @@ try {
  await page.evaluate(()=>window.card.setConfig({...window.full,animate:false}));
  assert.equal(await card.locator('circle[data-entity]').count(),0);
  assert.equal(await card.locator('path[data-flow]').count(),4,'Disabling motion must keep connection lines');
+ assert.match(await card.locator('path[data-flow="devices"]').getAttribute('d'),/Q/);
  for(const width of [480,367,320]){
   for(const count of [3,4,5,9]){
    const rows=await card.evaluate((el,{width,count})=>{
@@ -109,9 +139,12 @@ try {
      const bounds=[...root.querySelectorAll(`.${group} .node`)].map(node=>node.getBoundingClientRect());
      const groups=Map.groupBy(bounds,r=>r.top);
      const motions=[...root.querySelectorAll(`circle[data-flow="${group}"] animateMotion`)];
-     const intersects=motions.some(motion=>{
+     const traces=[root.querySelector(`path[data-flow="${group}"]`),...motions.map(motion=>{
       const path=document.createElementNS('http://www.w3.org/2000/svg','path');
       path.setAttribute('d',motion.getAttribute('path'));
+      return path;
+     })];
+     const intersects=traces.some(path=>{
       for(let d=0;d<path.getTotalLength();d+=1){
        const p=path.getPointAtLength(d),x=p.x+layout.left,y=p.y+layout.top;
        if(obstacles.some(b=>x>b.left+1&&x<b.right-1&&y>b.top+1&&y<b.bottom-1))return true;
