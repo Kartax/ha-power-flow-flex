@@ -54,7 +54,11 @@ try {
  await page.evaluate(()=>window.card.hass={...window.data,states:{...window.data.states,'sensor.pv':{state:'10',attributes:{unit_of_measurement:'W'}}}});
  assert.notEqual((await colors(node('East PV'))).backgroundColor,strong.backgroundColor);
  assert.notEqual((await colors(node('East PV'))).borderTopColor,strong.borderTopColor);
- await page.evaluate(()=>{window.card.setConfig(window.full);window.card.hass=window.data;});
+ await page.evaluate(()=>{
+  // Restart this flow later on the SVG timeline, as a live sensor update can do.
+  window.card.shadowRoot.querySelector('svg.wires').setCurrentTime(1);
+  window.card.setConfig(window.full);window.card.hass=window.data;
+ });
  assert.deepEqual(await colors(node('East PV')),plain.pv);
  const flows=()=>card.evaluate(el=>{
    const root=el.shadowRoot, layout=root.querySelector('.layout').getBoundingClientRect();
@@ -74,8 +78,11 @@ try {
  assert.ok(initial['sensor.pv'].speed>initial['sensor.bat'].speed&&initial['sensor.bat'].speed>initial['sensor.bat2'].speed);
  const movement=await card.evaluate(el=>{
    const svg=el.shadowRoot.querySelector('svg.wires'), dot=svg.querySelector('circle[data-entity="sensor.pv"]');
-   svg.pauseAnimations();svg.setCurrentTime(0.1);const first=dot.getCTM();
-   svg.setCurrentTime(0.3);const next=dot.getCTM();svg.unpauseAnimations();
+   const motion=dot.querySelector('animateMotion');
+   svg.pauseAnimations();
+   const start=motion.getStartTime(), duration=motion.getSimpleDuration();
+   svg.setCurrentTime(start+duration*0.2);const first=dot.getCTM();
+   svg.setCurrentTime(start+duration*0.5);const next=dot.getCTM();svg.unpauseAnimations();
    return Math.hypot(first.e-next.e,first.f-next.f);
  });
  assert.ok(movement>1,'The SVG dot must actually move');
