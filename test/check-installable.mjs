@@ -36,11 +36,17 @@ try {
   return {backgroundColor,borderTopColor,color};
  });
  const plain={pv:await colors(node('East PV')),bat:await colors(node('Battery 1')),pool:await colors(node('Pool')),home:await colors(node('Home')),grid:await colors(node('Grid export'))};
+ const trace=id=>card.locator(`path[data-entity="sensor.${id}"]`);
+ const stroke=locator=>locator.evaluate(el=>getComputedStyle(el).stroke);
+ const particle=id=>card.locator(`circle[data-entity="sensor.${id}"]`);
  await page.evaluate(()=>window.card.setConfig({...window.full,home_color_by_power:true,grid_color_by_power:true,
    solar:window.full.solar.map(p=>({...p,color_by_power:true})),
    batteries:[{...window.full.batteries[0],color_by_power:true},window.full.batteries[1],{name:'SoC only',soc:'sensor.soc',color_by_power:true}],
    devices:window.full.devices.map(p=>({...p,color_by_power:p.name==='Pool'}))}));
  const strong=await colors(node('East PV'));
+ assert.equal(await trace('pv').count(),1,'Each entity needs its own visible line');
+ assert.equal(await stroke(trace('pv')),strong.borderTopColor);
+ assert.equal(await stroke(trace('west')),plain.pv.borderTopColor,'Unavailable power keeps its standard line');
  assert.notEqual(strong.backgroundColor,plain.pv.backgroundColor,'Enabled tiles tint their background');
  assert.equal(strong.borderTopColor,plain.pv.borderTopColor,'Full power uses the original border color');
  assert.equal(strong.color,plain.pv.color,'Text contrast is unchanged');
@@ -54,6 +60,24 @@ try {
  await page.evaluate(()=>window.card.hass={...window.data,states:{...window.data.states,'sensor.pv':{state:'10',attributes:{unit_of_measurement:'W'}}}});
  assert.notEqual((await colors(node('East PV'))).backgroundColor,strong.backgroundColor);
  assert.notEqual((await colors(node('East PV'))).borderTopColor,strong.borderTopColor);
+ assert.equal(await stroke(trace('pv')),(await colors(node('East PV'))).borderTopColor,'The line dims with the tile');
+ assert.equal(await stroke(trace('bat2')),(await colors(node('Battery 2'))).borderTopColor,'Opt-out keeps the line fully colored');
+ assert.equal(await stroke(trace('grid')),(await colors(node('Grid export'))).borderTopColor);
+ assert.equal(await card.locator('path[data-flow="solar"]').last().getAttribute('data-entity'),'sensor.west','A dim branch does not cover the stronger shared stem');
+ await page.evaluate(()=>{
+  window.dotBeforeColor=window.card.shadowRoot.querySelector('circle[data-entity="sensor.pv"]');
+  window.card.setConfig({...window.full,home_color:'#8b4290',grid_color:'tomato',
+    solar:[{...window.full.solar[0],color:'#287bc1',color_by_power:true},{...window.full.solar[1],color:'not-a-color'}],
+    batteries:[window.full.batteries[0],{...window.full.batteries[1],color:'rgb(130, 75, 190)',color_by_power:false}]});
+ });
+ assert.equal((await colors(node('Home'))).borderTopColor,'rgb(139, 66, 144)');
+ assert.equal(await stroke(trace('grid')),'rgb(255, 99, 71)');
+ assert.equal((await colors(node('Grid export'))).borderTopColor,await stroke(trace('grid')));
+ assert.equal(await stroke(trace('bat2')),'rgb(130, 75, 190)','Custom color also works without dimming');
+ assert.equal(await stroke(trace('west')),plain.pv.borderTopColor,'Invalid color falls back to the usual theme color');
+ assert.equal(await stroke(trace('pv')),(await colors(node('East PV'))).borderTopColor);
+ assert.equal(await particle('pv').evaluate(el=>getComputedStyle(el).fill),'rgb(40, 123, 193)');
+ assert.ok(await particle('pv').evaluate(el=>el===window.dotBeforeColor),'Changing color does not restart the animation');
  await page.evaluate(()=>{
   // Restart this flow later on the SVG timeline, as a live sensor update can do.
   window.card.shadowRoot.querySelector('svg.wires').setCurrentTime(1);
@@ -87,7 +111,7 @@ try {
  });
  assert.ok(movement>1,'The SVG dot must actually move');
  for(const group of ['solar','batteries','devices']){
-  assert.match(await card.locator(`path[data-flow="${group}"]`).getAttribute('d'),/Q/,'Curved routes are the default');
+  assert.ok(await card.locator(`path[data-flow="${group}"][d*="Q"]`).count()>0,'Curved routes are the default');
   assert.ok(await card.locator(`circle[data-flow="${group}"] animateMotion[path*="Q"]`).count()>0,'Animation follows the curved route');
  }
  await page.emulateMedia({reducedMotion:'reduce'});
@@ -125,8 +149,8 @@ try {
  assert.match(await node('West PV').innerText(),/n\.V\./);
  await page.evaluate(()=>window.card.setConfig({...window.full,animate:false}));
  assert.equal(await card.locator('circle[data-entity]').count(),0);
- assert.equal(await card.locator('path[data-flow]').count(),4,'Disabling motion must keep connection lines');
- assert.match(await card.locator('path[data-flow="devices"]').getAttribute('d'),/Q/);
+ assert.equal(await card.locator('path[data-flow]').count(),8,'Disabling motion must keep all connection lines');
+ assert.ok(await card.locator('path[data-flow="devices"][d*="Q"]').count()>0);
  for(const width of [480,367,320]){
   for(const count of [3,4,5,9]){
    const rows=await card.evaluate((el,{width,count})=>{
@@ -146,7 +170,7 @@ try {
      const bounds=[...root.querySelectorAll(`.${group} .node`)].map(node=>node.getBoundingClientRect());
      const groups=Map.groupBy(bounds,r=>r.top);
      const motions=[...root.querySelectorAll(`circle[data-flow="${group}"] animateMotion`)];
-     const traces=[root.querySelector(`path[data-flow="${group}"]`),...motions.map(motion=>{
+     const traces=[...root.querySelectorAll(`path[data-flow="${group}"]`),...motions.map(motion=>{
       const path=document.createElementNS('http://www.w3.org/2000/svg','path');
       path.setAttribute('d',motion.getAttribute('path'));
       return path;

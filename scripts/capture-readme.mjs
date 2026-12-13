@@ -73,7 +73,7 @@ try {
     const labels = await card.locator('.node .label').allTextContents();
     assert.deepEqual(labels, name === 'Minimal' ? ['Home', 'East PV'] : ['Home', 'Grid import', 'East PV', 'West PV', 'Battery 1', 'Battery 2', 'EV charger', 'Heat pump', 'Pool']);
     assert.doesNotMatch(await card.innerText(), /N\/A/);
-    assert.equal(await card.locator('path[data-flow]').count(), name === 'Minimal' ? 1 : 4);
+    assert.equal(await card.locator('path[data-flow]').count(), name === 'Minimal' ? 1 : 8);
     const image = `ha-light-${name.toLowerCase()}.gif`;
     assert.ok(readme.includes(`docs/images/${image}`));
     const capture = page.locator('#capture');

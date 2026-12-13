@@ -2,7 +2,7 @@
 
 Power Flow Flex is a compact Home Assistant dashboard card for live power readings. It shows each solar array and battery separately instead of combining them into totals, so you can see what each device is doing at a glance.
 
-Animated dots follow rounded connections. You can optionally tint each tile's background and border according to its current power.
+Animated dots follow rounded connections. You can set a custom color for each entity and optionally dim its tile and connection at low power.
 
 Inspired by the super [Power Flow Card Plus](https://github.com/flixlix/power-flow-card-plus) by flixlix.
 
@@ -31,7 +31,7 @@ solar:
 
 ### Full
 
-Show household demand, grid exchange, two solar arrays, two batteries, and additional devices. Power-based coloring is enabled for selected tiles only.
+Show household demand, grid exchange, two solar arrays, two batteries, and additional devices. Selected entities use power-based coloring, and West PV uses a custom color.
 
 ```yaml
 type: custom:ha-power-flow-flex
@@ -44,6 +44,7 @@ solar:
     color_by_power: true
   - name: West PV
     power: sensor.west_pv_power
+    color: '#b15a30'
     color_by_power: true
 batteries:
   - name: Battery 1
@@ -80,7 +81,9 @@ devices:
 | `grid` | Signed power entity ID, e.g. `sensor.grid_power` | No | No grid node or connection. |
 | `invert_grid` | YAML boolean: `true` or `false` | No | Defaults to `false`. Set `true` to reverse the sign of `grid`. |
 | `home_color_by_power` | YAML boolean: `true` or `false` | No | Defaults to `false`. Set `true` to tint the home tile according to its `home` power reading. |
-| `grid_color_by_power` | YAML boolean: `true` or `false` | No | Defaults to `false`. Set `true` to tint the grid tile according to its `grid` power reading. |
+| `grid_color_by_power` | YAML boolean: `true` or `false` | No | Defaults to `false`. Set `true` to tint the grid tile and line according to its `grid` power reading. |
+| `home_color` | CSS color string, e.g. `'#8b4290'` | No | Uses the existing theme color for the home tile. Does not recolor the other entities' lines. |
+| `grid_color` | CSS color string, e.g. `'#ca655f'` | No | Uses the existing theme color for the grid tile, line, and dot. |
 | `solar` | List of PV entries | No | No PV nodes or connections. |
 | `batteries` | List of battery entries | No | No battery nodes or connections. |
 | `devices` | List of additional device entries | No | No additional device nodes or connections. |
@@ -99,7 +102,8 @@ Solar arrays and batteries are each displayed in rows of up to four. Additional 
 | `name` | Non-empty string, e.g. `Garage battery` | All lists | No. Defaults to the entity's friendly name or a numbered label. |
 | `icon` | Home Assistant icon ID, e.g. `mdi:car-electric` | All lists | No. PV and batteries have default icons; additional devices have none. |
 | `invert` | YAML boolean: `true` or `false` | All lists | No. Defaults to `false`. Reverses the sign of `power`, not `soc`. PV is displayed as a magnitude, so the setting has no visible effect there. |
-| `color_by_power` | YAML boolean: `true` or `false` | All lists | No. Defaults to `false`. Set `true` to tint this tile's background and border according to its `power` reading. |
+| `color_by_power` | YAML boolean: `true` or `false` | All lists | No. Defaults to `false`. Set `true` to tint this tile's background, border, and line according to its `power` reading. |
+| `color` | CSS color string, e.g. `'#b15a30'`, `tomato`, or `'rgb(177, 90, 48)'` | All lists | No. Sets the base color of this tile's border, line, and dot, and the tint used when `color_by_power` is enabled. If omitted or invalid, the usual color is used. Quote hex values in YAML. |
 
 ### Sensor values and signs
 
@@ -107,5 +111,5 @@ Solar arrays and batteries are each displayed in rows of up to four. Additional 
 - **Grid:** positive = import; negative = export. **Battery:** positive = discharging (↑); negative = charging (↓). **Additional devices:** positive = consumption (↓); negative = feed-in (↑). House demand and PV output are shown without a sign.
 - An unconfigured value is omitted; an entry without any configured readings has no node or connection. A configured reading that is unavailable, non-numeric, or uses an unsupported power unit is shown as `N/A` (`n.V.` in German). A valid zero is shown as `0 W` for power or `0 %` for state of charge.
 - Connections have rounded bends, even when animation is off. Animated dots follow the same routes. Higher power moves the dots faster, up to a speed limit. Zero or unavailable power has no dot. Reduced-motion preferences hide the dots without hiding the lines.
-- When power-based coloring is enabled, the intensity uses absolute power in watts: `-10 W` and `10 W` are equally faint, and the color reaches full strength at `±1,000 W`. Text and icons keep their usual colors. A missing or unavailable power reading (including a battery with only `soc`) keeps the normal tile style.
+- When power-based coloring is enabled, the tile and its line use absolute power in watts: `-10 W` and `10 W` are equally faint, and the color reaches full strength at `±1,000 W`. Where lines overlap, the branch with the strongest displayed color is drawn on top. Text and icons keep their usual colors, and animated dots keep their base color for visibility. A missing or unavailable power reading (including a battery with only `soc`) is not dimmed.
 
