@@ -38,7 +38,9 @@ Show household demand, grid exchange, two solar arrays, two batteries, and addit
 ```yaml
 type: custom:ha-power-flow-flex
 home: sensor.home_power
+home_name: Home
 grid: sensor.grid_power
+grid_name: Grid
 grid_color_by_power: true
 solar:
   - name: East PV
@@ -80,9 +82,9 @@ devices:
 | `type` | `custom:ha-power-flow-flex` | Yes | Home Assistant needs this to load the custom card. |
 | `title` | Non-empty string, e.g. `Power flow` | No | No title is displayed. |
 | `home` | Power entity ID, e.g. `sensor.home_power` | No | The home node is displayed without a reading. The card does not calculate household demand from other sensors. |
-| `home_name` | String, e.g. `Building`. Use `''` to hide the label. | No | Uses the localized default (`Home` in English). |
+| `home_name` | String, e.g. `Building`, or `null` | No | No label. An empty string or a key with no value also hides the label. |
 | `grid` | Signed power entity ID, e.g. `sensor.grid_power` | No | No grid node or connection. |
-| `grid_name` | String, e.g. `Meter`. Use `''` to hide the label. | No | Uses the localized default (`Grid` in English) for both import and export. The animation still follows the direction of power flow. |
+| `grid_name` | String, e.g. `Meter`, or `null` | No | No label. An empty string or a key with no value also hides the label. A configured name stays the same for import and export. |
 | `invert_grid` | YAML boolean: `true` or `false` | No | Defaults to `false`. Set `true` to reverse the sign of `grid`. |
 | `home_color_by_power` | YAML boolean: `true` or `false` | No | Defaults to `false`. Set `true` to tint the home tile according to its `home` power reading. |
 | `grid_color_by_power` | YAML boolean: `true` or `false` | No | Defaults to `false`. Set `true` to tint the grid tile and line according to its `grid` power reading. |

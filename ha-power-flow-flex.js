@@ -20,8 +20,8 @@ h2{font-size:17px;font-weight:500;margin:0;padding:12px 12px 0}
 .supply-border rect{stroke:var(--tone);stroke-width:2.8}
 `;
 const words = {
-  en:{home:'Home',grid:'Grid',unavailable:'N/A'},
-  de:{home:'Haus',grid:'Netz',unavailable:'n.V.'},
+  en:{unavailable:'N/A'},
+  de:{unavailable:'n.V.'},
 };
 function element(tag, className, text) {
   const el=document.createElement(tag);
@@ -177,11 +177,11 @@ class PowerFlowFlex extends HTMLElement {
       return el;
     };
     const homeWatts=reading(hass,c.home,true);
-    const home=colorTile(node(c.homeName??t.home,'home',label(homeWatts,'W'),undefined,'mdi:home'),c.homeColor,powerLevel(c.homeColorByPower,homeWatts));
+    const home=colorTile(node(c.homeName,'home',label(homeWatts,'W'),undefined,'mdi:home'),c.homeColor,powerLevel(c.homeColorByPower,homeWatts));
     nodes.push(home);
     if(c.grid){
       const watts=reading(hass,c.grid,true,c.invertGrid);
-      const grid=node(c.gridName??t.grid,'grid',label(watts,'W'),undefined,'mdi:transmission-tower');
+      const grid=node(c.gridName,'grid',label(watts,'W'),undefined,'mdi:transmission-tower');
       const level=powerLevel(c.gridColorByPower,watts);
       const flow={watts,id:c.grid,level,color:c.gridColor};
       recordSource('grid',flow);this.powerByNode.set(grid,flow);nodes.push(colorTile(grid,c.gridColor,level));

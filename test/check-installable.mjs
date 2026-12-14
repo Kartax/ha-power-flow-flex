@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { chromium } from 'playwright';
+import { parse } from 'yaml';
 const repo = new URL('../', import.meta.url);
 const manifest = JSON.parse(await readFile(new URL('hacs.json',repo),'utf8').catch(()=>'{"filename":"ha-power-flow-flex.js"}'));
 const module = await readFile(new URL(manifest.filename,repo),'utf8').catch(()=>null);
@@ -34,17 +35,24 @@ try {
  await page.evaluate(()=>window.card.setConfig({...window.full,home_name:'  Building  ',grid_name:'Meter'}));
  assert.deepEqual(await core.locator('.label').allTextContents(),['Building','Meter']);
  const namedCoreHeights=await core.evaluateAll(tiles=>tiles.map(tile=>tile.offsetHeight));
+ for(const yaml of ['home_name:\ngrid_name: null','home_name: null\ngrid_name:','{}']){
+  await page.evaluate(names=>window.card.setConfig({...window.full,...names}),parse(yaml));
+  assert.equal(await core.locator('.label').count(),0,`No default labels for ${JSON.stringify(yaml)}`);
+ }
  await page.evaluate(()=>window.card.setConfig({...window.full,home_name:'',grid_name:'   '}));
  assert.equal(await core.locator('.label').count(),0,'Blank names hide the labels');
  assert.equal(await core.locator('.power').count(),2);
  const compactCoreHeights=await core.evaluateAll(tiles=>tiles.map(tile=>tile.offsetHeight));
  assert.ok(compactCoreHeights.every((height,i)=>height<namedCoreHeights[i]),'Hidden names reduce both tile heights');
- await page.evaluate(()=>window.card.setConfig(window.full));
+ await page.evaluate(()=>{
+  window.full={...window.full,home_name:'Home',grid_name:'Grid'};
+  window.card.setConfig(window.full);
+ });
  assert.match(await node('Grid').innerText(),/420 W/);
  const gridDirection=()=>card.locator('circle[data-entity="sensor.grid"] animateMotion').getAttribute('path');
  const exportPath=await gridDirection();
  await page.evaluate(()=>window.card.hass={...window.data,states:{...window.data.states,'sensor.grid':{...window.data.states['sensor.grid'],state:'420'}}});
- assert.deepEqual(await core.locator('.label').allTextContents(),['Home','Grid'],'Import and export have the same default label');
+ assert.deepEqual(await core.locator('.label').allTextContents(),['Home','Grid'],'Import and export have the same configured label');
  assert.notEqual(await gridDirection(),exportPath,'The animation still reverses with grid power');
  await page.evaluate(()=>window.card.hass=window.data);
  const namedPvHeight=(await node('East PV').boundingBox()).height;
