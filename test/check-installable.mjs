@@ -27,6 +27,24 @@ try {
  assert.match(await node('East PV').innerText(),/1\.7 kW/);
  assert.match(await node('West PV').innerText(),/N\/A/);
  assert.match(await node('Battery 1').innerText(),/75\s*%[\s\S]*↓ 650 W/);
+ const batteryIcon=name=>node(name).locator('ha-icon').getAttribute('icon');
+ assert.equal(await batteryIcon('Battery 1'),'mdi:battery-70');
+ assert.equal(await batteryIcon('Battery 2'),'mdi:battery','A battery without SoC uses the standard icon');
+ for(const [state,icon,text] of [
+  ['0','mdi:battery-outline',/0\s*%/],
+  ['11','mdi:battery-10',/11\s*%/],
+  ['100','mdi:battery',/100\s*%/],
+  ['unavailable','mdi:battery-unknown',/N\/A/],
+  ['101','mdi:battery-unknown',/N\/A/],
+ ]){
+  await page.evaluate(state=>window.card.hass={...window.data,states:{...window.data.states,'sensor.soc':{...window.data.states['sensor.soc'],state}}},state);
+  assert.equal(await batteryIcon('Battery 1'),icon,`Icon for SoC ${state}`);
+  assert.match(await node('Battery 1').innerText(),text);
+  assert.equal(await batteryIcon('Battery 2'),'mdi:battery');
+ }
+ await page.evaluate(()=>window.card.setConfig({...window.full,batteries:[{...window.full.batteries[0],icon:'mdi:battery-heart'},window.full.batteries[1]]}));
+ assert.equal(await batteryIcon('Battery 1'),'mdi:battery-heart','An explicit icon takes precedence');
+ await page.evaluate(()=>{window.card.setConfig(window.full);window.card.hass=window.data;});
  assert.match(await node('Battery 2').innerText(),/↑ 120 W/);
  assert.doesNotMatch(await node('Battery 2').innerText(),/N\/A|%/);
  assert.match(await node('EV <charger>').innerText(),/↑ 100 W/);

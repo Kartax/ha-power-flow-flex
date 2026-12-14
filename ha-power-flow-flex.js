@@ -88,6 +88,12 @@ const svgElement=(tag,attrs={})=>{
   return el;
 };
 const CORNER_RADIUS=14;
+function batteryIcon(soc){
+  if(soc===undefined||soc===100)return 'mdi:battery';
+  if(soc===null)return 'mdi:battery-unknown';
+  if(soc<10)return 'mdi:battery-outline';
+  return `mdi:battery-${Math.floor(soc/10)*10}`;
+}
 function pathFrom(points){
   const distinct=points.filter(([x,y],i)=>i===0||x!==points[i-1][0]||y!==points[i-1][1]);
   const xy=point=>point.join(' ');
@@ -186,7 +192,7 @@ class PowerFlowFlex extends HTMLElement {
       const flow={watts,id:c.grid,level,color:c.gridColor};
       recordSource('grid',flow);this.powerByNode.set(grid,flow);nodes.push(colorTile(grid,c.gridColor,level));
     }
-    for(const [group,icon] of [['solar','mdi:solar-power'],['batteries','mdi:battery'],['devices',null]]){
+    for(const group of ['solar','batteries','devices']){
       if(!c[group].length)continue;
       const stack=element('div',group==='devices'?group:`cluster ${group}`);
       if(group!=='devices'&&c[group].length>2){
@@ -197,7 +203,10 @@ class PowerFlowFlex extends HTMLElement {
       }
       for(const d of c[group]){
         const value=reading(hass,d.power,true,d.invert);
-        const item=node(d.name,null,group==='solar'?label(value,'W'):signed(value,group),label(reading(hass,d.soc),'%'),d.icon??icon);
+        const charge=reading(hass,d.soc);
+        const soc=charge<0||charge>100?null:charge;
+        const icon=d.icon??(group==='solar'?'mdi:solar-power':group==='batteries'?batteryIcon(soc):null);
+        const item=node(d.name,null,group==='solar'?label(value,'W'):signed(value,group),label(soc,'%'),icon);
         const level=powerLevel(d.colorByPower,value);
         const flow={watts:value,id:d.power,level,color:d.color};
         recordSource(group,flow);this.powerByNode.set(item,flow);stack.append(colorTile(item,d.color,level));

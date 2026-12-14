@@ -6,6 +6,8 @@ Animated dots follow rounded connections. You can set a custom color for each en
 
 The home border shows each source's share of measured incoming power, using the source's color without taking up extra space.
 
+Each battery icon reflects its own state of charge alongside the exact percentage.
+
 Inspired by the super [Power Flow Card Plus](https://github.com/flixlix/power-flow-card-plus) by flixlix.
 
 ## Install
@@ -107,7 +109,7 @@ Solar arrays and batteries are each displayed in rows of up to four. Additional 
 | `power` | Power entity ID, e.g. `sensor.battery_power` | All lists | Yes for `solar` and `devices`. A battery may omit it if `soc` is set. |
 | `soc` | Entity ID for a numeric state of charge on a 0–100 percent scale, e.g. `sensor.battery_soc` | `batteries` only | No if `power` is set. A battery needs at least one of the two. |
 | `name` | Non-empty string, e.g. `Garage battery` | All lists | No. If omitted or blank, the tile has no label and can take up less vertical space. |
-| `icon` | Home Assistant icon ID, e.g. `mdi:car-electric` | All lists | No. PV and batteries have default icons; additional devices have none. |
+| `icon` | Home Assistant icon ID, e.g. `mdi:car-electric` | All lists | No. PV uses a solar icon, batteries use their state-of-charge icon, and additional devices have no icon by default. An explicit `icon` overrides the default. |
 | `invert` | YAML boolean: `true` or `false` | All lists | No. Defaults to `false`. Reverses the sign of `power`, not `soc`. PV is displayed as a magnitude, so the setting has no visible effect there. |
 | `color_by_power` | YAML boolean: `true` or `false` | All lists | No. Defaults to `false`. Set `true` to tint this tile's background, border, and line according to its `power` reading. |
 | `color` | CSS color string, e.g. `'#b15a30'`, `tomato`, or `'rgb(177, 90, 48)'` | All lists | No. Sets the base color of this tile's border, line, and dot, and the tint used when `color_by_power` is enabled. If omitted or invalid, the usual color is used. Quote hex values in YAML. |
@@ -116,6 +118,7 @@ Solar arrays and batteries are each displayed in rows of up to four. Additional 
 
 - Use Home Assistant entity IDs in `domain.object_id` format. Power readings must be numeric, with unit `mW`, `W`, `kW`, or `MW` (case-sensitive). A missing or empty unit is treated as `W`. Energy readings in `Wh` or `kWh` are not supported.
 - **Grid:** positive = import; negative = export. **Battery:** positive = discharging (↑); negative = charging (↓). **Additional devices:** positive = consumption (↓); negative = feed-in (↑). House demand and PV output are shown without a sign.
+- The battery icon is an outline below 10%, fills in 10% steps, and is full at 100%. Without a configured `soc` sensor, the standard battery icon is shown without a percentage. Unavailable or out-of-range charge readings show a question-mark battery and `N/A` (`n.V.` in German). The charge/discharge arrows are unchanged.
 - The home border divides its perimeter in proportion to measured incoming power: grid import, PV output, battery discharge, and additional devices feeding in. Export, charging, consumption, and unavailable readings do not count. The denominator is the sum of those inputs, not the house demand sensor. One source fills the entire border. Each segment uses its source's base color, including any custom color.
 - An unconfigured value is omitted; an entry without any configured readings has no node or connection. A configured reading that is unavailable, non-numeric, or uses an unsupported power unit is shown as `N/A` (`n.V.` in German). A valid zero is shown as `0 W` for power or `0 %` for state of charge.
 - Connections have rounded bends, even when animation is off. Animated dots follow the same routes. Higher power moves the dots faster, up to a speed limit. Zero or unavailable power has no dot. Reduced-motion preferences hide the dots without hiding the lines.

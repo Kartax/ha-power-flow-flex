@@ -4,7 +4,7 @@ import { mkdir, readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 import { parse } from 'yaml';
-import { mdiHome, mdiTransmissionTower, mdiSolarPower, mdiBattery, mdiCarElectric, mdiHeatPump, mdiPool } from '@mdi/js';
+import { mdiHome, mdiTransmissionTower, mdiSolarPower, mdiBattery, mdiBattery70, mdiBattery40, mdiCarElectric, mdiHeatPump, mdiPool } from '@mdi/js';
 
 const repo = new URL('../', import.meta.url);
 const dir = new URL('docs/images/', repo);
@@ -18,7 +18,7 @@ const values = {
   ev_power: [1100, 'W'], heat_pump_power: [980, 'W'], pool_power: [0, 'W'],
 };
 const states = Object.fromEntries(Object.entries(values).map(([id, [state, unit]]) => [`sensor.${id}`, { state: String(state), attributes: { unit_of_measurement: unit } }]));
-const icons = { 'mdi:home': mdiHome, 'mdi:transmission-tower': mdiTransmissionTower, 'mdi:solar-power': mdiSolarPower, 'mdi:battery': mdiBattery, 'mdi:car-electric': mdiCarElectric, 'mdi:heat-pump': mdiHeatPump, 'mdi:pool': mdiPool };
+const icons = { 'mdi:home': mdiHome, 'mdi:transmission-tower': mdiTransmissionTower, 'mdi:solar-power': mdiSolarPower, 'mdi:battery': mdiBattery, 'mdi:battery-70': mdiBattery70, 'mdi:battery-40': mdiBattery40, 'mdi:car-electric': mdiCarElectric, 'mdi:heat-pump': mdiHeatPump, 'mdi:pool': mdiPool };
 const fps = 20;
 const framesPerLoop = 4 * fps;
 try { execFileSync('ffmpeg', ['-version'], { stdio: 'ignore' }); }
