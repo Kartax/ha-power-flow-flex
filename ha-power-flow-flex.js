@@ -13,10 +13,15 @@ h2{font-size:17px;font-weight:500;margin:0;padding:12px 12px 0}
 .cluster.wide{display:flex;flex-wrap:wrap;justify-content:center;grid-column:1/-1;gap:12px 6px;padding-inline:8px}.cluster.wide>.node{flex:0 0 calc((100% - var(--column-gaps)) / var(--columns))}
 .layout:not(:has(.solar)){grid-template-rows:0 auto auto;row-gap:0}.layout:not(:has(.batteries)){grid-template-rows:auto auto 0;row-gap:0}.layout:not(:has(.solar,.batteries)){grid-template-rows:0 auto 0}.layout:not(:has(.solar)) .batteries{margin-top:22px}.layout:not(:has(.batteries)) .solar{margin-bottom:22px}
 .node{box-sizing:border-box;min-height:62px;border:1.5px solid var(--tone);background:var(--surface);border-radius:11px;padding:5px 3px;display:grid;align-content:center;justify-items:center;gap:2px;text-align:center;line-height:1.2}.home{border-width:2px}.devices .node{min-height:38px;border-radius:8px}.node ha-icon{--mdc-icon-size:15px;width:15px;height:15px}.label{font-size:11px;overflow-wrap:anywhere;max-width:100%}.power{font-size:12px;font-weight:650;max-width:100%;overflow-wrap:anywhere}.soc{font-size:10px;color:var(--secondary-text-color,#555)}.meta{display:flex;align-items:center;justify-content:center;gap:4px}.home .power{font-size:15px}
+.node.unnamed,.devices .node.unnamed{min-height:0}
+.node.home{--tone:color-mix(in srgb,var(--primary-text-color,#202124) 55%,var(--surface))}
+.home:has(>.supply-border){position:relative;border-color:transparent!important}
+.supply-border{position:absolute;inset:-1px;width:calc(100% + 2px);height:calc(100% + 2px);overflow:visible;pointer-events:none}
+.supply-border rect{stroke:var(--tone);stroke-width:2.8}
 `;
 const words = {
-  en:{home:'Home',grid:'Grid',import:'Grid import',export:'Grid export',solar:'PV',battery:'Battery',device:'Device',unavailable:'N/A'},
-  de:{home:'Haus',grid:'Netz',import:'Netzbezug',export:'Einspeisung',solar:'PV',battery:'Speicher',device:'Gerät',unavailable:'n.V.'},
+  en:{home:'Home',grid:'Grid',import:'Grid import',export:'Grid export',unavailable:'N/A'},
+  de:{home:'Haus',grid:'Netz',import:'Netzbezug',export:'Einspeisung',unavailable:'n.V.'},
 };
 function element(tag, className, text) {
   const el=document.createElement(tag);
@@ -40,6 +45,7 @@ function normalize(raw) {
   out.homeColorByPower=raw.home_color_by_power===true;
   out.gridColorByPower=raw.grid_color_by_power===true;
   out.homeColor=colorValue(raw.home_color);
+  out.homeSupplyBorder=raw.home_supply_border!==false;
   out.gridColor=colorValue(raw.grid_color);
   if(typeof raw.title==='string'&&raw.title.trim())out.title=raw.title.trim();
   if(raw.invert_grid===true)out.invertGrid=true;
@@ -99,6 +105,21 @@ const flowSpeed=watts=>Math.min(118,12+1.15*Math.sqrt(Math.abs(watts)));
 const powerLevel=(enabled,watts)=>enabled&&Number.isFinite(watts)?Math.min(Math.abs(watts)/1000,1):null;
 const lineTint=level=>`color-mix(in srgb,var(--tone) ${23+level*77}%,var(--surface))`;
 const applyTone=(node,color)=>node.style.setProperty('--tone',color??'');
+function supplyBorder(sources){
+  if(!sources.length)return;
+  const scale=sources.reduce((max,{watts})=>Math.max(max,watts),0);
+  const total=sources.reduce((sum,{watts})=>sum+watts/scale,0);
+  const border=svgElement('svg',{class:'supply-border','aria-hidden':'true'});
+  let start=0;
+  for(const [index,{group,id,color,watts}] of sources.entries()){
+    const end=index===sources.length-1?100:Math.min(100,start+(watts/scale)/total*100);
+    if(end<=start)continue;
+    const segment=svgElement('rect',{x:0,y:0,width:'100%',height:'100%',rx:10,fill:'none',pathLength:100,
+      'stroke-dasharray':`${end-start} ${100-(end-start)}`,'stroke-dashoffset':-start,'data-flow':group,'data-entity':id});
+    applyTone(segment,color);border.append(segment);start=end;
+  }
+  return border;
+}
 function colorTile(node,color,level){
   applyTone(node,color);
   if(level===null)return node;
@@ -140,22 +161,30 @@ class PowerFlowFlex extends HTMLElement {
     let nf;try{nf=new Intl.NumberFormat(lang,{maximumFractionDigits:2});}catch{nf=new Intl.NumberFormat('en',{maximumFractionDigits:2});}
     const label=(n,unit)=>n===undefined?undefined:n===null?t.unavailable:unit==='W'&&Math.abs(n)>=1000?`${nf.format(Math.abs(n)/1000)} kW`:`${nf.format(Math.abs(n))} ${unit}`;
     const signed=(n,g)=>{const s=label(n,'W');return n&&Number.isFinite(n)?`${(g==='devices'?-n:n)>0?'↑':'↓'} ${s}`:s;};
-    const nodes=[];
+    const nodes=[],sources=[];
+    const recordSource=(group,{id,color,watts})=>{
+      if(!c.homeSupplyBorder||!Number.isFinite(watts))return;
+      const input=group==='solar'?Math.abs(watts):group==='devices'?-watts:watts;
+      if(input>0)sources.push({group,id,color,watts:input});
+    };
     const node=(name,kind,power,soc,icon)=>{
-      const el=element('div',['node',kind].filter(Boolean).join(' '));el.append(element('span','label',name));
+      const el=element('div',['node',kind].filter(Boolean).join(' '));
+      if(name)el.append(element('span','label',name));else el.classList.add('unnamed');
       if(icon||soc!==undefined){const meta=element('span','meta');if(icon){const ico=element('ha-icon');ico.setAttribute('icon',icon);ico.setAttribute('aria-hidden','true');meta.append(ico);}if(soc!==undefined)meta.append(element('span','soc',soc));el.append(meta);}
       if(power!==undefined)el.append(element('span','power',power));
       return el;
     };
     const homeWatts=reading(hass,c.home,true);
-    nodes.push(colorTile(node(t.home,'home',label(homeWatts,'W'),undefined,'mdi:home'),c.homeColor,powerLevel(c.homeColorByPower,homeWatts)));
+    const home=colorTile(node(t.home,'home',label(homeWatts,'W'),undefined,'mdi:home'),c.homeColor,powerLevel(c.homeColorByPower,homeWatts));
+    nodes.push(home);
     if(c.grid){
       const watts=reading(hass,c.grid,true,c.invertGrid);
       const grid=node(watts>0?t.import:watts<0?t.export:t.grid,'grid',label(watts,'W'),undefined,'mdi:transmission-tower');
       const level=powerLevel(c.gridColorByPower,watts);
-      this.powerByNode.set(grid,{watts,id:c.grid,level,color:c.gridColor});nodes.push(colorTile(grid,c.gridColor,level));
+      const flow={watts,id:c.grid,level,color:c.gridColor};
+      recordSource('grid',flow);this.powerByNode.set(grid,flow);nodes.push(colorTile(grid,c.gridColor,level));
     }
-    for(const [group,word,icon] of [['solar','solar','mdi:solar-power'],['batteries','battery','mdi:battery'],['devices','device',null]]){
+    for(const [group,icon] of [['solar','mdi:solar-power'],['batteries','mdi:battery'],['devices',null]]){
       if(!c[group].length)continue;
       const stack=element('div',group==='devices'?group:`cluster ${group}`);
       if(group!=='devices'&&c[group].length>2){
@@ -164,15 +193,17 @@ class PowerFlowFlex extends HTMLElement {
         stack.style.setProperty('--columns',columns);
         stack.style.setProperty('--column-gaps',`${(columns-1)*6}px`);
       }
-      for(const [i,d] of c[group].entries()){
-        const name=d.name??hass?.states?.[d.power??d.soc]?.attributes?.friendly_name??`${t[word]} ${i+1}`;
+      for(const d of c[group]){
         const value=reading(hass,d.power,true,d.invert);
-        const item=node(name,null,group==='solar'?label(value,'W'):signed(value,group),label(reading(hass,d.soc),'%'),d.icon??icon);
+        const item=node(d.name,null,group==='solar'?label(value,'W'):signed(value,group),label(reading(hass,d.soc),'%'),d.icon??icon);
         const level=powerLevel(d.colorByPower,value);
-        this.powerByNode.set(item,{watts:value,id:d.power,level,color:d.color});stack.append(colorTile(item,d.color,level));
+        const flow={watts:value,id:d.power,level,color:d.color};
+        recordSource(group,flow);this.powerByNode.set(item,flow);stack.append(colorTile(item,d.color,level));
       }
       nodes.push(stack);
     }
+    const border=supplyBorder(sources);
+    if(border)home.append(border);
     this.frame.querySelector('h2')?.remove();
     if(c.title)this.frame.prepend(element('h2',null,c.title));
     // Keep the SVG connected so updates to a sibling sensor do not restart its motion.

@@ -17,7 +17,7 @@ try {
   // Lovelace supplies its own public layout property to cards in a dashboard.
   card.layout='sections';
   card.style.width='367px';document.body.append(card);window.card=card;
-  window.full={home:'sensor.home',grid:'sensor.grid',solar:[{name:'East PV',power:'sensor.pv'},{name:'West PV',power:'sensor.west'}],batteries:[{name:'Battery 1',power:'sensor.bat',soc:'sensor.soc'},{name:'Battery 2',power:'sensor.bat2'}],devices:[{name:'EV <charger>',power:'sensor.ev',icon:'mdi:car-electric'},{name:'Heat pump',power:'sensor.heat'},{name:'Pool',power:'sensor.pool'}]};
+  window.full={home:'sensor.home',home_supply_border:false,grid:'sensor.grid',solar:[{name:'East PV',power:'sensor.pv'},{name:'West PV',power:'sensor.west'}],batteries:[{name:'Battery 1',power:'sensor.bat',soc:'sensor.soc'},{name:'Battery 2',power:'sensor.bat2'}],devices:[{name:'EV <charger>',power:'sensor.ev',icon:'mdi:car-electric'},{name:'Heat pump',power:'sensor.heat'},{name:'Pool',power:'sensor.pool'}]};
   const sensor=(state,unit='W')=>({state:String(state),attributes:{unit_of_measurement:unit}});
   window.data={language:'en',states:{'sensor.home':sensor(4300),'sensor.grid':sensor(-420),'sensor.pv':sensor(1.7,'kW'),'sensor.bat':sensor(-650),'sensor.soc':sensor(75,'%'),'sensor.bat2':sensor(120),'sensor.ev':sensor(-100),'sensor.heat':sensor(1200),'sensor.pool':sensor(0)}};
   card.setConfig(full);card.hass=data;
@@ -31,6 +31,19 @@ try {
  assert.match(await node('EV <charger>').innerText(),/↑ 100 W/);
  assert.match(await node('Pool').innerText(),/0 W/);
  assert.match(await node('Grid export').innerText(),/420 W/);
+ const namedPvHeight=(await node('East PV').boundingBox()).height;
+ await page.evaluate(()=>{
+  window.card.setConfig({...window.full,solar:['sensor.pv',{power:'sensor.west',name:'   '}]});
+  window.card.hass={...window.data,states:{...window.data.states,'sensor.pv':{...window.data.states['sensor.pv'],attributes:{unit_of_measurement:'W',friendly_name:'Friendly PV'}}}};
+ });
+ assert.equal(await card.locator('.solar .label').count(),0,'Omitted and blank names render no label, even with a friendly name');
+ assert.equal(await card.locator('.solar .power').count(),2);
+ assert.ok((await card.locator('.solar .node').first().boundingBox()).height<namedPvHeight,'An unnamed row takes less vertical space');
+ await page.evaluate(()=>{window.card.setConfig(window.full);window.card.hass=window.data;});
+ const homeTone=await card.locator('.home').evaluate(el=>{
+  const {borderTopColor,color}=getComputedStyle(el);return {borderTopColor,color};
+ });
+ assert.notEqual(homeTone.borderTopColor,homeTone.color,'Default home border is more muted than the text');
  const colors=locator=>locator.evaluate(el=>{
   const {backgroundColor,borderTopColor,color}=getComputedStyle(el);
   return {backgroundColor,borderTopColor,color};
@@ -193,6 +206,31 @@ try {
    if(width===367&&count===4&&process.env.FLOW_LAYOUT_SCREENSHOT)await card.screenshot({path:process.env.FLOW_LAYOUT_SCREENSHOT});
   }
  }
+ const ring=card.locator('.home .supply-border rect');
+ const shares=()=>ring.evaluateAll(segments=>segments.map(r=>[r.dataset.entity,Number(r.getAttribute('stroke-dasharray').split(' ')[0]),getComputedStyle(r).stroke]));
+ await page.evaluate(()=>{
+  const {home_supply_border,...config}=window.full;
+  config.solar=[{...config.solar[0],color:'#287bc1'}];
+  window.supplyConfig=config;
+  window.setSupply=(grid,pv,bat,ev)=>{
+   const state=(value,unit='W')=>({state:String(value),attributes:{unit_of_measurement:unit}});
+   window.card.hass={...window.data,states:{...window.data.states,'sensor.grid':state(grid),'sensor.pv':state(pv,'kW'),'sensor.bat':state(bat),'sensor.bat2':state(-100),'sensor.ev':state(ev)}};
+  };
+  window.card.setConfig(config);window.setSupply(1000,0.5,500,0);
+ });
+ assert.deepEqual(await shares(),[['sensor.grid',50,'rgb(202, 101, 95)'],['sensor.pv',25,'rgb(40, 123, 193)'],['sensor.bat',25,'rgb(63, 159, 86)']]);
+ const house=card.locator('.home'),houseBefore=await house.boundingBox();
+ await page.evaluate(()=>window.card.setConfig({...window.supplyConfig,home_supply_border:false}));
+ assert.equal(await ring.count(),0);
+ assert.deepEqual(await house.boundingBox(),houseBefore,'Switching off does not change the layout');
+ assert.notEqual((await colors(house)).borderTopColor,'rgba(0, 0, 0, 0)');
+ await page.evaluate(()=>{window.card.setConfig({...window.supplyConfig,home_color:'#8b4290'});window.setSupply(-100,0,-300,900);});
+ assert.equal(await ring.count(),0);
+ assert.equal((await colors(house)).borderTopColor,'rgb(139, 66, 144)','No incoming power preserves the configured home color');
+ await page.evaluate(()=>window.setSupply('unavailable',0.5,-300,-500));
+ assert.deepEqual((await shares()).map(item=>item.slice(0,2)),[['sensor.pv',50],['sensor.ev',50]]);
+ await page.evaluate(()=>window.setSupply(-100,0.5,-300,0));
+ assert.deepEqual((await shares()).map(item=>item.slice(0,2)),[['sensor.pv',100]]);
  assert.deepEqual(errors,[]);
  console.log('Installable dashboard module: sensor states, live updates, layout, and house anchors verified.');
 } finally {await browser.close();}
