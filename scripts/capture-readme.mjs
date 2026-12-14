@@ -71,7 +71,7 @@ try {
     }, { config, states });
     const card = page.locator('ha-power-flow-flex');
     const labels = await card.locator('.node .label').allTextContents();
-    assert.deepEqual(labels, name === 'Minimal' ? ['Home', 'East PV'] : ['Home', 'Grid import', 'East PV', 'West PV', 'Battery 1', 'Battery 2', 'EV charger', 'Heat pump', 'Pool']);
+    assert.deepEqual(labels, name === 'Minimal' ? ['Home', 'East PV'] : ['Home', 'Grid', 'East PV', 'West PV', 'Battery 1', 'Battery 2', 'EV charger', 'Heat pump', 'Pool']);
     assert.doesNotMatch(await card.innerText(), /N\/A/);
     assert.equal(await card.locator('path[data-flow]').count(), name === 'Minimal' ? 1 : 8);
     const image = `ha-light-${name.toLowerCase()}.gif`;

@@ -80,7 +80,9 @@ devices:
 | `type` | `custom:ha-power-flow-flex` | Yes | Home Assistant needs this to load the custom card. |
 | `title` | Non-empty string, e.g. `Power flow` | No | No title is displayed. |
 | `home` | Power entity ID, e.g. `sensor.home_power` | No | The home node is displayed without a reading. The card does not calculate household demand from other sensors. |
+| `home_name` | String, e.g. `Building`. Use `''` to hide the label. | No | Uses the localized default (`Home` in English). |
 | `grid` | Signed power entity ID, e.g. `sensor.grid_power` | No | No grid node or connection. |
+| `grid_name` | String, e.g. `Meter`. Use `''` to hide the label. | No | Uses the localized default (`Grid` in English) for both import and export. The animation still follows the direction of power flow. |
 | `invert_grid` | YAML boolean: `true` or `false` | No | Defaults to `false`. Set `true` to reverse the sign of `grid`. |
 | `home_color_by_power` | YAML boolean: `true` or `false` | No | Defaults to `false`. Set `true` to tint the home tile according to its `home` power reading. |
 | `grid_color_by_power` | YAML boolean: `true` or `false` | No | Defaults to `false`. Set `true` to tint the grid tile and line according to its `grid` power reading. |
@@ -102,7 +104,7 @@ Solar arrays and batteries are each displayed in rows of up to four. Additional 
 | --- | --- | --- | --- |
 | `power` | Power entity ID, e.g. `sensor.battery_power` | All lists | Yes for `solar` and `devices`. A battery may omit it if `soc` is set. |
 | `soc` | Entity ID for a numeric state of charge on a 0–100 percent scale, e.g. `sensor.battery_soc` | `batteries` only | No if `power` is set. A battery needs at least one of the two. |
-| `name` | Non-empty string, e.g. `Garage battery` | All lists | No. If omitted or blank, the tile has no label and can take up less vertical space. Home and grid keep their built-in labels. |
+| `name` | Non-empty string, e.g. `Garage battery` | All lists | No. If omitted or blank, the tile has no label and can take up less vertical space. |
 | `icon` | Home Assistant icon ID, e.g. `mdi:car-electric` | All lists | No. PV and batteries have default icons; additional devices have none. |
 | `invert` | YAML boolean: `true` or `false` | All lists | No. Defaults to `false`. Reverses the sign of `power`, not `soc`. PV is displayed as a magnitude, so the setting has no visible effect there. |
 | `color_by_power` | YAML boolean: `true` or `false` | All lists | No. Defaults to `false`. Set `true` to tint this tile's background, border, and line according to its `power` reading. |

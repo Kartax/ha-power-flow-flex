@@ -30,7 +30,23 @@ try {
  assert.doesNotMatch(await node('Battery 2').innerText(),/N\/A|%/);
  assert.match(await node('EV <charger>').innerText(),/↑ 100 W/);
  assert.match(await node('Pool').innerText(),/0 W/);
- assert.match(await node('Grid export').innerText(),/420 W/);
+ const core=card.locator('.home,.grid');
+ await page.evaluate(()=>window.card.setConfig({...window.full,home_name:'  Building  ',grid_name:'Meter'}));
+ assert.deepEqual(await core.locator('.label').allTextContents(),['Building','Meter']);
+ const namedCoreHeights=await core.evaluateAll(tiles=>tiles.map(tile=>tile.offsetHeight));
+ await page.evaluate(()=>window.card.setConfig({...window.full,home_name:'',grid_name:'   '}));
+ assert.equal(await core.locator('.label').count(),0,'Blank names hide the labels');
+ assert.equal(await core.locator('.power').count(),2);
+ const compactCoreHeights=await core.evaluateAll(tiles=>tiles.map(tile=>tile.offsetHeight));
+ assert.ok(compactCoreHeights.every((height,i)=>height<namedCoreHeights[i]),'Hidden names reduce both tile heights');
+ await page.evaluate(()=>window.card.setConfig(window.full));
+ assert.match(await node('Grid').innerText(),/420 W/);
+ const gridDirection=()=>card.locator('circle[data-entity="sensor.grid"] animateMotion').getAttribute('path');
+ const exportPath=await gridDirection();
+ await page.evaluate(()=>window.card.hass={...window.data,states:{...window.data.states,'sensor.grid':{...window.data.states['sensor.grid'],state:'420'}}});
+ assert.deepEqual(await core.locator('.label').allTextContents(),['Home','Grid'],'Import and export have the same default label');
+ assert.notEqual(await gridDirection(),exportPath,'The animation still reverses with grid power');
+ await page.evaluate(()=>window.card.hass=window.data);
  const namedPvHeight=(await node('East PV').boundingBox()).height;
  await page.evaluate(()=>{
   window.card.setConfig({...window.full,solar:['sensor.pv',{power:'sensor.west',name:'   '}]});
@@ -48,7 +64,7 @@ try {
   const {backgroundColor,borderTopColor,color}=getComputedStyle(el);
   return {backgroundColor,borderTopColor,color};
  });
- const plain={pv:await colors(node('East PV')),bat:await colors(node('Battery 1')),pool:await colors(node('Pool')),home:await colors(node('Home')),grid:await colors(node('Grid export'))};
+ const plain={pv:await colors(node('East PV')),bat:await colors(node('Battery 1')),pool:await colors(node('Pool')),home:await colors(node('Home')),grid:await colors(node('Grid'))};
  const trace=id=>card.locator(`path[data-entity="sensor.${id}"]`);
  const stroke=locator=>locator.evaluate(el=>getComputedStyle(el).stroke);
  const particle=id=>card.locator(`circle[data-entity="sensor.${id}"]`);
@@ -63,7 +79,7 @@ try {
  assert.notEqual(strong.backgroundColor,plain.pv.backgroundColor,'Enabled tiles tint their background');
  assert.equal(strong.borderTopColor,plain.pv.borderTopColor,'Full power uses the original border color');
  assert.equal(strong.color,plain.pv.color,'Text contrast is unchanged');
- for(const [name,key] of [['Battery 1','bat'],['Pool','pool'],['Home','home'],['Grid export','grid']])assert.notEqual((await colors(node(name))).backgroundColor,plain[key].backgroundColor,name);
+ for(const [name,key] of [['Battery 1','bat'],['Pool','pool'],['Home','home'],['Grid','grid']])assert.notEqual((await colors(node(name))).backgroundColor,plain[key].backgroundColor,name);
  assert.equal((await colors(node('SoC only'))).backgroundColor,plain.bat.backgroundColor);
  assert.deepEqual(await colors(node('West PV')),plain.pv,'Unavailable power keeps the normal tile style');
  for(const [state,unit] of [[-1,'kW'],[1000,'W']]){
@@ -75,7 +91,7 @@ try {
  assert.notEqual((await colors(node('East PV'))).borderTopColor,strong.borderTopColor);
  assert.equal(await stroke(trace('pv')),(await colors(node('East PV'))).borderTopColor,'The line dims with the tile');
  assert.equal(await stroke(trace('bat2')),(await colors(node('Battery 2'))).borderTopColor,'Opt-out keeps the line fully colored');
- assert.equal(await stroke(trace('grid')),(await colors(node('Grid export'))).borderTopColor);
+ assert.equal(await stroke(trace('grid')),(await colors(node('Grid'))).borderTopColor);
  assert.equal(await card.locator('path[data-flow="solar"]').last().getAttribute('data-entity'),'sensor.west','A dim branch does not cover the stronger shared stem');
  await page.evaluate(()=>{
   window.dotBeforeColor=window.card.shadowRoot.querySelector('circle[data-entity="sensor.pv"]');
@@ -85,7 +101,7 @@ try {
  });
  assert.equal((await colors(node('Home'))).borderTopColor,'rgb(139, 66, 144)');
  assert.equal(await stroke(trace('grid')),'rgb(255, 99, 71)');
- assert.equal((await colors(node('Grid export'))).borderTopColor,await stroke(trace('grid')));
+ assert.equal((await colors(node('Grid'))).borderTopColor,await stroke(trace('grid')));
  assert.equal(await stroke(trace('bat2')),'rgb(130, 75, 190)','Custom color also works without dimming');
  assert.equal(await stroke(trace('west')),plain.pv.borderTopColor,'Invalid color falls back to the usual theme color');
  assert.equal(await stroke(trace('pv')),(await colors(node('East PV'))).borderTopColor);

@@ -20,8 +20,8 @@ h2{font-size:17px;font-weight:500;margin:0;padding:12px 12px 0}
 .supply-border rect{stroke:var(--tone);stroke-width:2.8}
 `;
 const words = {
-  en:{home:'Home',grid:'Grid',import:'Grid import',export:'Grid export',unavailable:'N/A'},
-  de:{home:'Haus',grid:'Netz',import:'Netzbezug',export:'Einspeisung',unavailable:'n.V.'},
+  en:{home:'Home',grid:'Grid',unavailable:'N/A'},
+  de:{home:'Haus',grid:'Netz',unavailable:'n.V.'},
 };
 function element(tag, className, text) {
   const el=document.createElement(tag);
@@ -42,6 +42,8 @@ function normalize(raw) {
   if(!raw||typeof raw!=='object'||Array.isArray(raw))throw new Error('Provide a Power Flow Flex configuration');
   const out={};
   for(const key of ['home','grid'])if(raw[key]!==undefined)out[key]=entityId(raw[key],key);
+  if(typeof raw.home_name==='string')out.homeName=raw.home_name.trim();
+  if(typeof raw.grid_name==='string')out.gridName=raw.grid_name.trim();
   out.homeColorByPower=raw.home_color_by_power===true;
   out.gridColorByPower=raw.grid_color_by_power===true;
   out.homeColor=colorValue(raw.home_color);
@@ -175,11 +177,11 @@ class PowerFlowFlex extends HTMLElement {
       return el;
     };
     const homeWatts=reading(hass,c.home,true);
-    const home=colorTile(node(t.home,'home',label(homeWatts,'W'),undefined,'mdi:home'),c.homeColor,powerLevel(c.homeColorByPower,homeWatts));
+    const home=colorTile(node(c.homeName??t.home,'home',label(homeWatts,'W'),undefined,'mdi:home'),c.homeColor,powerLevel(c.homeColorByPower,homeWatts));
     nodes.push(home);
     if(c.grid){
       const watts=reading(hass,c.grid,true,c.invertGrid);
-      const grid=node(watts>0?t.import:watts<0?t.export:t.grid,'grid',label(watts,'W'),undefined,'mdi:transmission-tower');
+      const grid=node(c.gridName??t.grid,'grid',label(watts,'W'),undefined,'mdi:transmission-tower');
       const level=powerLevel(c.gridColorByPower,watts);
       const flow={watts,id:c.grid,level,color:c.gridColor};
       recordSource('grid',flow);this.powerByNode.set(grid,flow);nodes.push(colorTile(grid,c.gridColor,level));
